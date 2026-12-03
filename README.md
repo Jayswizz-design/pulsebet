@@ -7,7 +7,7 @@
 - `bcryptjs` password hashing
 - `jsonwebtoken` auth sessions
 - Paystack deposit initialization
-- Live sports feed support with fallback local fixtures
+- Live football scores and main-market odds from iSports API, with fallback local fixtures
 
 ## Stack
 
@@ -15,7 +15,7 @@
 - Backend: Node.js, Express, Mongoose
 - Auth: JWT + bcryptjs
 - Payments: Paystack initialize transaction API
-- Data: MongoDB, TheSportsDB live feed fallback
+- Data: MongoDB, iSports football livescores and odds, optional TheSportsDB all-sports feed
 
 ## Local setup
 
@@ -33,6 +33,7 @@ npm install
 - `PAYSTACK_SECRET_KEY`
 - `PAYSTACK_CALLBACK_URL`
 - `SPORTSDB_API_KEY`
+- `ISPORTS_API_KEY` (iSports Football Live Data and Odds plan access)
 
 3. Start the app:
 

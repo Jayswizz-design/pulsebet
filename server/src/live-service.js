@@ -1,5 +1,6 @@
 const sportsDbApiKey = process.env.SPORTSDB_API_KEY || "123";
 const sportsDbPremiumApiKey = process.env.SPORTSDB_PREMIUM_API_KEY;
+const isportsApiKey = process.env.ISPORTS_API_KEY;
 const sportsDbBaseUrl = `https://www.thesportsdb.com/api/v1/json/${sportsDbApiKey}`;
 const sportsDbExtraSoccerLeagueIds = (process.env.SPORTSDB_EXTRA_SOCCER_LEAGUES || "4328,4335,4332,4331,4334,4346,4337,4338,4344,4350,4339,4340,4480")
   .split(",")
@@ -584,6 +585,16 @@ async function fetchSportmonksInplay() {
 }
 
 export async function getVerifiedLiveGames() {
+  if (isportsApiKey) {
+    try {
+      const fixtures = await fetchISportsLiveGames();
+      return { source: "iSports API Football Livescores + Main Odds", fixtures, live: fixtures.length > 0 };
+    } catch (error) {
+      console.error("iSports live feed failed", error?.message || error);
+      return { source: "iSports API temporarily unavailable", fixtures: [], live: false };
+    }
+  }
+
   const results = await Promise.allSettled([fetchSportmonksInplay(), sportsDbPremiumApiKey ? fetchSportsDbAllLiveEvents() : Promise.resolve([])]);
   const sportmonksGames = results[0].status === "fulfilled" ? results[0].value : [];
   const sportsDbGames = results[1].status === "fulfilled" ? results[1].value : [];
@@ -601,6 +612,98 @@ export async function getVerifiedLiveGames() {
     fixtures: [...uniqueGames.values()].map(({ sortDate, ...fixture }) => fixture),
     live: sportmonksGames.length > 0 || sportsDbGames.length > 0
   };
+}
+
+function isportsData(payload) {
+  return payload?.data ?? payload?.result ?? payload;
+}
+
+function isportsRows(value) {
+  const rows = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+  return rows.map((row) => typeof row === "string" ? row.split(",") : row).filter(Boolean);
+}
+
+function asValidHKDecimal(value) {
+  const hongKongOdds = Number(value);
+  if (!Number.isFinite(hongKongOdds) || hongKongOdds < 0) return null;
+  return Number((hongKongOdds + 1).toFixed(3));
+}
+
+function getIsportsMainOdds(payload) {
+  const data = isportsData(payload);
+  const oddsByMatch = new Map();
+  for (const row of isportsRows(data?.europeOdds)) {
+    const matchId = String(row.matchId ?? row[0] ?? "");
+    if (!matchId) continue;
+    const companyId = String(row.companyId ?? row[1] ?? "");
+    const values = [
+      asValidHKDecimal(row.instantHome ?? row[5]),
+      asValidHKDecimal(row.instantDraw ?? row[6]),
+      asValidHKDecimal(row.instantAway ?? row[7])
+    ];
+    if (!values.some((value) => value !== null) || row.close === true || String(row.close ?? row[9]).toLowerCase() === "true") continue;
+    const current = oddsByMatch.get(matchId) || { Home: null, Draw: null, Away: null, companyIds: new Set() };
+    ["Home", "Draw", "Away"].forEach((label, index) => {
+      if (values[index] !== null && (current[label] === null || values[index] > current[label])) current[label] = values[index];
+    });
+    current.companyIds.add(companyId);
+    oddsByMatch.set(matchId, current);
+  }
+  return oddsByMatch;
+}
+
+function formatIsportsStatus(match) {
+  const status = Number(match.status);
+  if (status === 1) return match.minute ? `${match.minute}'` : "1st half";
+  if (status === 2) return "Half-time";
+  if (status === 3) return match.minute ? `${match.minute}'` : "2nd half";
+  if (status === 4) return "Extra time";
+  if (status === 5) return "Penalties";
+  return "Live";
+}
+
+async function fetchISportsLiveGames() {
+  const endpoint = async (path) => {
+    const url = new URL(`https://api.isportsapi.com${path}`);
+    url.searchParams.set("api_key", isportsApiKey);
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error(`iSports ${path} request failed with ${response.status}`);
+    const payload = await response.json();
+    const responseCode = Number(payload?.code);
+    if (payload?.code !== undefined && Number.isFinite(responseCode) && ![0, 200].includes(responseCode)) throw new Error(`iSports returned code ${payload.code}`);
+    return isportsData(payload);
+  };
+  const [scoreData, oddsData] = await Promise.all([
+    endpoint("/sport/football/livescores"),
+    endpoint("/sport/football/odds/main")
+  ]);
+  const oddsByMatch = getIsportsMainOdds({ data: oddsData });
+  const matches = toCollection(scoreData?.matches ?? scoreData?.list ?? scoreData);
+
+  return matches
+    .filter((match) => [1, 2, 3, 4, 5].includes(Number(match.status)) && match.homeName && match.awayName)
+    .map((match) => {
+      const matchId = String(match.matchId ?? match.match_id ?? "");
+      const market = oddsByMatch.get(matchId);
+      const kickoff = match.matchTime ? new Date(Number(match.matchTime) * 1000).toISOString() : null;
+      const odds = market ? Object.fromEntries(["Home", "Draw", "Away"].filter((label) => market[label] !== null).map((label) => [label, market[label]])) : {};
+      return {
+        id: `isports-${matchId}`,
+        sourceId: matchId,
+        sport: "Football",
+        league: match.leagueName || match.leagueShortName || "Football",
+        homeTeam: match.homeName,
+        awayTeam: match.awayName,
+        match: `${match.homeName} vs ${match.awayName}`,
+        kickoff,
+        status: formatIsportsStatus(match),
+        liveScore: { home: Number(match.homeScore) || 0, away: Number(match.awayScore) || 0 },
+        odds,
+        oddsAvailable: Boolean(Object.keys(odds).length),
+        market: "Match Winner",
+        extraMarkets: []
+      };
+    });
 }
 
 async function fetchSportsDbAllLiveEvents() {

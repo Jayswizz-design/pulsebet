@@ -1380,6 +1380,16 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                         <span className="shrink-0 rounded-lg bg-sky-300/10 px-2.5 py-1 font-display text-base font-bold text-sky-200">{fixture.liveScore ? `${fixture.liveScore.home}–${fixture.liveScore.away}` : "LIVE"}</span>
                         <span className="min-w-0 truncate text-right">{fixture.awayTeam}</span>
                       </div>
+                      {Object.keys(fixture.odds || {}).length ? (
+                        <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/8 pt-2">
+                          {Object.entries(fixture.odds).map(([label, price]) => (
+                            <button key={label} type="button" onClick={() => handleTogglePick(fixture, label, price)} className={["rounded-lg px-1.5 py-1.5 text-center transition", isPickSelected(fixture, label) ? "bg-lime-300 text-slate-950" : "bg-white/5 text-slate-300 hover:bg-sky-300/15 hover:text-sky-100"].join(" ")}>
+                              <span className="block text-[9px] uppercase tracking-[0.12em] opacity-70">{label}</span>
+                              <span className="block text-xs font-bold">{formatOdds(price, oddsFormat)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : <p className="mt-2 border-t border-white/8 pt-2 text-[10px] text-slate-500">Live odds not posted yet</p>}
                     </article>
                   ))}
                 </div>
