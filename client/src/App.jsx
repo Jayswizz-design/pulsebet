@@ -699,7 +699,7 @@ function App() {
   return (
     <BrowserRouter>
       <div className={["min-h-screen", isDarkMode ? "bg-brand text-slate-50" : "bg-slate-100 text-slate-900"].join(" ")}>
-        <div className="mx-auto flex min-h-screen w-full max-w-360 flex-col px-2 py-4 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
+        <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-360 flex-col px-2 py-3 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
           <Header user={auth.user} onLogout={handleLogout} isDarkMode={isDarkMode} onToggleTheme={() => setIsDarkMode((current) => !current)} />
           <Routes>
             <Route
@@ -2236,7 +2236,7 @@ function VirtualGamesPage({ sports }) {
 
   return (
     <main className="grid flex-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-5">
-      <aside className="order-2 panel-card p-4 sm:p-5 lg:order-1">
+      <aside className="hidden panel-card p-4 sm:p-5 lg:block">
         <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Virtual Sections</p>
         <h2 className="mt-2 font-display text-2xl font-bold">Navigation rail</h2>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
@@ -2293,7 +2293,21 @@ function VirtualGamesPage({ sports }) {
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <nav aria-label="Virtual game sports" className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+          {virtualCategories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={activeCategory === category}
+              onClick={() => setActiveCategory(category)}
+              className={["shrink-0 rounded-full border px-4 py-2.5 text-sm transition", activeCategory === category ? "border-lime-300/45 bg-lime-300/12 text-white" : "border-white/10 bg-white/5 text-slate-300"].join(" ")}
+            >
+              {category}
+            </button>
+          ))}
+        </nav>
+
+        <section className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleGames.map((game) => {
             const photo = virtualGamePhotos[String(game.category || "").toLowerCase()] || virtualGamePhotos.football;
             return (
@@ -2491,10 +2505,10 @@ function VirtualGameModal({ game, onClose }) {
                   ))}
                 </div>
               ) : (
-                <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-3xl border border-white/10 bg-white/4 p-5 sm:p-8">
-                  <p className="text-center font-display text-lg font-bold text-white sm:text-2xl">{session.homeTeam}</p>
-                  <p className="font-display text-4xl font-bold tabular-nums text-lime-300 sm:text-6xl">{currentUpdate.homeScore}–{currentUpdate.awayScore}</p>
-                  <p className="text-center font-display text-lg font-bold text-white sm:text-2xl">{session.awayTeam}</p>
+                <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-3xl border border-white/10 bg-white/4 p-3 sm:gap-3 sm:p-8">
+                  <p className="min-w-0 break-words text-center font-display text-sm font-bold leading-tight text-white sm:text-2xl">{session.homeTeam}</p>
+                  <p className="font-display text-3xl font-bold tabular-nums text-lime-300 sm:text-6xl">{currentUpdate.homeScore}–{currentUpdate.awayScore}</p>
+                  <p className="min-w-0 break-words text-center font-display text-sm font-bold leading-tight text-white sm:text-2xl">{session.awayTeam}</p>
                 </div>
               )}
               <div className="mt-5 grid gap-3 sm:grid-cols-2">

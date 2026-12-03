@@ -7,12 +7,34 @@
 }
 
 @layer base {
+  html {
+    min-width: 320px;
+  }
+
   body {
     @apply bg-[#07111d] text-slate-50 antialiased;
+    margin: 0;
     background-image:
       radial-gradient(circle at top left, rgba(113, 222, 252, 0.14), transparent 28%),
       radial-gradient(circle at 85% 0%, rgba(242, 175, 103, 0.18), transparent 24%),
       linear-gradient(180deg, #07111d 0%, #050b14 100%);
+  }
+
+  #root {
+    min-height: 100svh;
+    width: 100%;
+  }
+
+  img {
+    max-width: 100%;
+  }
+
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }
 
