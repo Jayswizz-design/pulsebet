@@ -762,97 +762,52 @@ function App() {
 function Header({ user, onLogout, isDarkMode, onToggleTheme, oddsFormat, onOddsFormatChange }) {
   const headerNavItems = user ? navItems.concat({ to: '/dashboard', label: 'Dashboard' }) : navItems;
   return (
-    <header className="mb-4 rounded-2xl border border-white/10 bg-slate-950/65 px-3 py-3 shadow-2xl shadow-black/20 backdrop-blur sm:rounded-[28px] sm:px-4 sm:py-4 xl:px-6">
-  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[linear-gradient(135deg,#c9ff4d,#71defc)] font-display text-lg font-bold text-slate-950">
-        PB
-      </div>
-      <div>
-        <p className="font-display text-xl font-bold">PulseBet</p>
-        <p className="text-xs text-slate-400 sm:text-sm">
-          Live sportsbook, virtual games, secure deposits
-        </p>
-      </div>
-    </div>
+    <header className="mb-4 rounded-2xl border border-white/10 bg-slate-950/75 px-3 py-3 shadow-xl shadow-black/15 backdrop-blur sm:rounded-[26px] sm:px-5 sm:py-3.5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
+        <Link to="/" aria-label="PulseBet home" className="flex min-w-0 items-center gap-3 self-start lg:shrink-0">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[linear-gradient(135deg,#c9ff4d,#71defc)] font-display text-sm font-black text-slate-950">PB</span>
+          <span>
+            <span className="block font-display text-lg font-bold leading-tight">PulseBet</span>
+            <span className="hidden text-[11px] text-slate-500 sm:block">Live sports & virtual games</span>
+          </span>
+        </Link>
 
-    <nav className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1 lg:w-auto lg:flex-wrap lg:overflow-visible">
-      {headerNavItems.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          className={({ isActive }) =>
-            [
-              "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm transition",
-              isActive
-                ? "bg-lime-300 text-slate-950"
-                : "text-slate-300 hover:bg-white/8",
-            ].join(" ")
-          }
-        >
-          {item.label}
-        </NavLink>
-      ))}
-    </nav>
+        <nav aria-label="Main navigation" className="order-3 flex min-w-0 gap-1 overflow-x-auto border-t border-white/8 pt-2 lg:order-none lg:flex-1 lg:justify-center lg:overflow-visible lg:border-0 lg:pt-0">
+          {headerNavItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) => [
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-medium transition-colors",
+                isActive ? "bg-white/10 text-lime-300" : "text-slate-400 hover:bg-white/5 hover:text-white"
+              ].join(" ")}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
 
-    <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto lg:justify-end">
-      <div className="flex basis-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/80 px-3 py-2 sm:basis-auto sm:rounded-full sm:pl-4">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Odds format</span>
-        <div role="group" aria-label="Odds format" className="flex rounded-full border border-white/10 bg-black/30 p-1">
-          <button
-            type="button"
-            aria-pressed={oddsFormat === "decimal"}
-            onClick={() => onOddsFormatChange("decimal")}
-            title="Show odds as decimal numbers, for example 1.85"
-            className={["flex min-h-10 items-center gap-2 rounded-full px-3 text-left transition duration-200", oddsFormat === "decimal" ? "bg-[linear-gradient(135deg,#c9ff4d,#e6ff9b)] text-slate-950 shadow-[0_4px_16px_rgba(201,255,77,0.2)]" : "text-slate-300 hover:bg-white/8 hover:text-white"].join(" ")}
-          >
-            <span aria-hidden="true" className={["grid h-6 w-6 place-items-center rounded-full text-[10px] font-black", oddsFormat === "decimal" ? "bg-slate-950/10" : "bg-lime-300/15 text-lime-300"].join(" ")}>1.x</span>
-            <span><span className="block text-xs font-bold leading-tight">Decimal</span><span className={["block text-[10px] leading-tight", oddsFormat === "decimal" ? "text-slate-700" : "text-slate-500"].join(" ")}>1.85</span></span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={oddsFormat === "american"}
-            onClick={() => onOddsFormatChange("american")}
-            title="Show odds as American values, for example +120"
-            className={["flex min-h-10 items-center gap-2 rounded-full px-3 text-left transition duration-200", oddsFormat === "american" ? "bg-[linear-gradient(135deg,#71defc,#b5f0ff)] text-slate-950 shadow-[0_4px_16px_rgba(113,222,252,0.18)]" : "text-slate-300 hover:bg-white/8 hover:text-white"].join(" ")}
-          >
-            <span aria-hidden="true" className={["grid h-6 w-6 place-items-center rounded-full text-[10px] font-black", oddsFormat === "american" ? "bg-slate-950/10" : "bg-sky-300/15 text-sky-300"].join(" ")}>±</span>
-            <span><span className="block text-xs font-bold leading-tight">American</span><span className={["block text-[10px] leading-tight", oddsFormat === "american" ? "text-slate-700" : "text-slate-500"].join(" ")}>+120</span></span>
-          </button>
+        <div className="order-2 flex w-full min-w-0 items-center justify-between gap-2 lg:order-none lg:w-auto lg:shrink-0 lg:justify-end lg:gap-3">
+          <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/4 p-1" role="group" aria-label="Odds format">
+            <span className="hidden px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:inline">Odds</span>
+            <button type="button" aria-pressed={oddsFormat === "decimal"} aria-label="Decimal odds" title="Decimal odds" onClick={() => onOddsFormatChange("decimal")} className={["min-h-8 min-w-12 rounded-full px-2.5 text-xs font-bold transition", oddsFormat === "decimal" ? "bg-lime-300 text-slate-950" : "text-slate-400 hover:text-white"].join(" ")}>Dec</button>
+            <button type="button" aria-pressed={oddsFormat === "american"} aria-label="American odds" title="American odds" onClick={() => onOddsFormatChange("american")} className={["min-h-8 min-w-12 rounded-full px-2.5 text-xs font-bold transition", oddsFormat === "american" ? "bg-sky-300 text-slate-950" : "text-slate-400 hover:text-white"].join(" ")}>US</button>
+          </div>
+
+          {user ? (
+            <>
+              <Link to="/dashboard" title={user.name} className="max-w-28 truncate rounded-full border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white sm:max-w-36">{user.name.split(" ")[0]}</Link>
+              <button type="button" onClick={onLogout} className="rounded-full px-2.5 py-2 text-xs font-medium text-slate-400 transition hover:bg-white/5 hover:text-white">Log out</button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="rounded-full px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/5 hover:text-white">Log in</Link>
+              <Link to="/register" className="rounded-full bg-lime-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-lime-200">Register</Link>
+            </>
+          )}
         </div>
       </div>
-      {user ? (
-        <>
-          <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">
-            {user.name}
-          </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none"
-          >
-            Log out
-          </button>
-        </>
-      ) : (
-        <>
-          <Link
-            to="/login"
-            className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none"
-          >
-            Login
-          </Link>
-          <Link
-            to="/register"
-            className="flex-1 rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-2 text-center text-sm font-semibold text-slate-950 transition hover:-translate-y-0.5 sm:flex-none"
-          >
-            Register
-          </Link>
-        </>
-      )}
-    </div>
-  </div>
-</header>
+    </header>
   );
 }
 
