@@ -36,3 +36,7 @@ services:
         value: https://pulsebet.vercel.app
       - key: SPORTSDB_API_KEY
         value: 123
+      - key: SPORTSDB_PREMIUM_API_KEY
+        sync: false
+      - key: SPORTMONKS_API_TOKEN
+        sync: false

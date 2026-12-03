@@ -880,10 +880,32 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
   const [isTransactionsLoading, setIsTransactionsLoading] = useState(false);
   const [transactionsError, setTransactionsError] = useState("");
   const [windowGamesPayload, setWindowGamesPayload] = useState({ fixtures: [], source: "", lastUpdated: null });
+  const [liveGamesPayload, setLiveGamesPayload] = useState({ fixtures: [], source: "Loading live data", lastUpdated: null });
   const [openDropdownTabs, setOpenDropdownTabs] = useState({});
   const [visibleFixturesCount, setVisibleFixturesCount] = useState(8);
   const [sortMode, setSortMode] = useState("popular");
   const [selectedCountry, setSelectedCountry] = useState("all");
+
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshLiveGames() {
+      try {
+        const response = await fetch(`${apiBase}/api/live-games`);
+        if (!response.ok) throw new Error("Live feed unavailable");
+        const payload = await response.json();
+        if (!cancelled) setLiveGamesPayload({
+          fixtures: Array.isArray(payload.fixtures) ? payload.fixtures : [],
+          source: String(payload.source || "Live feed"),
+          lastUpdated: payload.lastUpdated || null
+        });
+      } catch {
+        if (!cancelled) setLiveGamesPayload((current) => ({ ...current, source: "Reconnecting to live feed" }));
+      }
+    }
+    refreshLiveGames();
+    const interval = window.setInterval(refreshLiveGames, 30000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1332,7 +1354,40 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
               <Link to="/virtual" className="w-full rounded-full border border-white/12 bg-white/5 px-5 py-3 text-center text-slate-100 transition hover:border-white/25 hover:bg-white/10 sm:w-auto">
                 Open virtual games
               </Link>
+              <a href="#live-games" className="w-full rounded-full border border-sky-300/25 bg-sky-300/10 px-5 py-3 text-center font-medium text-sky-100 transition hover:border-sky-200/50 hover:bg-sky-300/15 sm:w-auto">
+                View live games <span aria-hidden="true">↓</span>
+              </a>
             </div>
+            <section id="live-games" aria-live="polite" className="mt-6 scroll-mt-6 rounded-3xl border border-sky-300/20 bg-[linear-gradient(115deg,rgba(14,116,144,0.2),rgba(2,6,23,0.55))] p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" /><span className="relative inline-flex h-3 w-3 rounded-full bg-rose-400" /></span>
+                  <h2 className="font-display text-lg font-bold text-white sm:text-xl">Live games</h2>
+                  <span className="rounded-full border border-rose-300/25 bg-rose-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-rose-200">Live now</span>
+                </div>
+                <span className="text-xs text-slate-400">{liveGamesPayload.fixtures.length} matches · refreshes every minute</span>
+              </div>
+              {liveGamesPayload.fixtures.length ? (
+                <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {liveGamesPayload.fixtures.slice(0, 3).map((fixture) => (
+                    <article key={`${fixture.sport}-${fixture.id}`} className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-3">
+                      <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                        <span className="truncate">{fixture.sport} · {fixture.league}</span>
+                        <span className="shrink-0 text-rose-300">{fixture.status || "Live"}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-sm font-semibold text-white">
+                        <span className="min-w-0 truncate">{fixture.homeTeam}</span>
+                        <span className="shrink-0 rounded-lg bg-sky-300/10 px-2.5 py-1 font-display text-base font-bold text-sky-200">{fixture.liveScore ? `${fixture.liveScore.home}–${fixture.liveScore.away}` : "LIVE"}</span>
+                        <span className="min-w-0 truncate text-right">{fixture.awayTeam}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 rounded-2xl border border-white/8 bg-slate-950/35 px-3 py-3 text-sm leading-6 text-slate-300">{liveGamesPayload.source === "Waiting for live feed" || liveGamesPayload.source === "Loading live data" ? "Connecting to live sports feeds…" : liveGamesPayload.source.startsWith("Configure ") ? "Add a live data provider key on the server to start the automatic live-game scan." : "No active games are being returned by the configured live feeds right now."}</p>
+              )}
+              <p className="mt-3 text-[11px] text-slate-500">{liveGamesPayload.source}{liveGamesPayload.lastUpdated ? ` · updated ${new Date(liveGamesPayload.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</p>
+            </section>
           </div>
 
           <article className={["rounded-3xl border p-5", isFallbackFeed ? "border-amber-300/20 bg-[linear-gradient(180deg,rgba(120,53,15,0.35),rgba(2,6,23,0.82))]" : "border-white/10 bg-slate-950/55"].join(" ")}>

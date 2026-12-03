@@ -1,4 +1,5 @@
 const sportsDbApiKey = process.env.SPORTSDB_API_KEY || "123";
+const sportsDbPremiumApiKey = process.env.SPORTSDB_PREMIUM_API_KEY;
 const sportsDbBaseUrl = `https://www.thesportsdb.com/api/v1/json/${sportsDbApiKey}`;
 const sportsDbExtraSoccerLeagueIds = (process.env.SPORTSDB_EXTRA_SOCCER_LEAGUES || "4328,4335,4332,4331,4334,4346,4337,4338,4344,4350,4339,4340,4480")
   .split(",")
@@ -321,7 +322,9 @@ function normalizeScheduledEvent(event, statusLabel) {
 
   const homeScore = Number(event?.intHomeScore);
   const awayScore = Number(event?.intAwayScore);
-  const hasLiveScore = Number.isFinite(homeScore) && Number.isFinite(awayScore);
+  const hasLiveScore = event?.intHomeScore !== null && event?.intHomeScore !== undefined && event?.intHomeScore !== ""
+    && event?.intAwayScore !== null && event?.intAwayScore !== undefined && event?.intAwayScore !== ""
+    && Number.isFinite(homeScore) && Number.isFinite(awayScore);
   const derivedStatus = String(event?.strStatus || statusLabel || "Upcoming");
 
   return {
@@ -422,7 +425,7 @@ function normalizeSportmonksFixture(fixture, options = {}) {
     awayTeam,
     homeLogo: getParticipantLogo(home),
     awayLogo: getParticipantLogo(away),
-    liveScore: null,
+    liveScore: options.liveScore || null,
     market: "Match Winner",
     odds: extractOdds(fixture.odds, homeTeam, awayTeam),
     extraMarkets: extractExtraMarkets(fixture.odds),
@@ -541,12 +544,77 @@ function getIsoDate(offsetDays = 0) {
 }
 
 async function fetchSportsDb(endpoint) {
-  const response = await fetch(`${sportsDbBaseUrl}/${endpoint}`);
+  const response = await fetch(`${sportsDbBaseUrl}/${endpoint}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) {
     throw new Error(`SportsDB request failed with ${response.status}`);
   }
 
   return response.json();
+}
+
+async function fetchSportmonksInplay() {
+  if (!sportmonksToken) return [];
+  const url = new URL(`${sportmonksBaseUrl}/livescores/inplay`);
+  url.searchParams.set("include", "participants;league;state;scores");
+  const response = await fetch(url, {
+    headers: { Authorization: sportmonksToken },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error(`Sportmonks in-play request failed with ${response.status}`);
+  const payload = await response.json();
+  return toCollection(payload.data).map((fixture) => {
+    const participants = getFixtureParticipants(fixture);
+    const home = participants.find((participant) => participant.meta?.location === "home") || participants[0];
+    const away = participants.find((participant) => participant.meta?.location === "away") || participants[1];
+    const scores = toCollection(fixture.scores);
+    const scoreFor = (participant) => {
+      const entry = scores.find((score) => String(score.participant_id) === String(participant?.id) && /CURRENT|2ND|1ST|LIVE/i.test(String(score.description || "")))
+        || scores.find((score) => String(score.participant_id) === String(participant?.id));
+      const goals = Number(entry?.score?.goals);
+      return Number.isFinite(goals) ? goals : null;
+    };
+    const homeScore = scoreFor(home);
+    const awayScore = scoreFor(away);
+    return normalizeSportmonksFixture(fixture, {
+      status: fixture.state?.name || fixture.state?.short_name || "Live",
+      boost: "Live",
+      liveScore: homeScore !== null && awayScore !== null ? { home: homeScore, away: awayScore } : null
+    });
+  });
+}
+
+export async function getVerifiedLiveGames() {
+  const results = await Promise.allSettled([fetchSportmonksInplay(), sportsDbPremiumApiKey ? fetchSportsDbAllLiveEvents() : Promise.resolve([])]);
+  const sportmonksGames = results[0].status === "fulfilled" ? results[0].value : [];
+  const sportsDbGames = results[1].status === "fulfilled" ? results[1].value : [];
+  if (results[0].status === "rejected") console.error("Sportmonks live feed failed", results[0].reason?.message || results[0].reason);
+  if (results[1].status === "rejected") console.error("TheSportsDB live feed failed", results[1].reason?.message || results[1].reason);
+
+  const uniqueGames = new Map();
+  for (const fixture of [...sportmonksGames, ...sportsDbGames]) {
+    const key = `${fixture.sport}:${fixture.sourceId || fixture.id}`;
+    if (fixture.homeTeam && fixture.awayTeam) uniqueGames.set(key, fixture);
+  }
+  const configuredSources = [sportmonksToken ? "Sportmonks Football" : null, sportsDbPremiumApiKey ? "TheSportsDB All Sports" : null].filter(Boolean);
+  return {
+    source: configuredSources.join(" + ") || "Configure SPORTMONKS_API_TOKEN or SPORTSDB_PREMIUM_API_KEY",
+    fixtures: [...uniqueGames.values()].map(({ sortDate, ...fixture }) => fixture),
+    live: sportmonksGames.length > 0 || sportsDbGames.length > 0
+  };
+}
+
+async function fetchSportsDbAllLiveEvents() {
+  if (!sportsDbPremiumApiKey) return [];
+  const response = await fetch("https://www.thesportsdb.com/api/v2/json/livescore/all", {
+    headers: { "X-API-KEY": sportsDbPremiumApiKey },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error(`TheSportsDB all-sports livescore request failed with ${response.status}`);
+  const payload = await response.json();
+  const events = toCollection(payload.livescores ?? payload.events ?? payload.data);
+  return events
+    .filter((event) => event.strHomeTeam && event.strAwayTeam)
+    .map((event) => normalizeScheduledEvent(event, "Live"));
 }
 
 function buildTwoWayOdds(homeTeam, awayTeam) {

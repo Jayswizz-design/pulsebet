@@ -13,7 +13,7 @@ import {
 } from "./data.js";
 import { requireAuth, verifyAuthToken } from "./auth.js";
 import { connectToDatabase } from "./db.js";
-import { getFeaturedFixtureDetails, getLiveFixtures } from "./live-service.js";
+import { getFeaturedFixtureDetails, getLiveFixtures, getVerifiedLiveGames } from "./live-service.js";
 import { Bet } from "./models/Bet.js";
 import { createPasswordReset, deactivateUser, getUserById, loginUser, reactivateUser, registerUser, resetPassword } from "./user-store.js";
 
@@ -23,6 +23,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const clientDistPath = path.resolve(__dirname, "../../client/dist");
 let databaseReady = false;
+let cachedLiveGames = { fixtures: [], source: "Waiting for live feed", live: false, lastUpdated: null };
+let isRefreshingLiveGames = false;
 
 app.use(cors());
 app.use(express.json());
@@ -78,6 +80,28 @@ app.get("/api/live-center", async (_req, res) => {
     lastUpdated: new Date().toISOString()
   });
 });
+
+app.get("/api/live-games", (_req, res) => {
+  res.json(cachedLiveGames);
+});
+
+async function refreshLiveGames() {
+  if (isRefreshingLiveGames) return;
+  isRefreshingLiveGames = true;
+  try {
+    const payload = await getVerifiedLiveGames();
+    cachedLiveGames = { ...payload, lastUpdated: new Date().toISOString() };
+  } catch (error) {
+    console.error("Live games refresh failed", error?.message || error);
+    cachedLiveGames = { fixtures: [], source: "Live providers unavailable", live: false, lastUpdated: new Date().toISOString() };
+  } finally {
+    isRefreshingLiveGames = false;
+  }
+}
+
+const liveGamesRefreshInterval = setInterval(refreshLiveGames, 60_000);
+liveGamesRefreshInterval.unref();
+refreshLiveGames();
 
 function isLiveFixture(fixture) {
   if (fixture?.liveScore) {
