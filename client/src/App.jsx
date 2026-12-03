@@ -399,6 +399,18 @@ function parseFixtureStartTimestamp(fixture) {
   return parseKickoffToTimestamp(fixture?.kickoff);
 }
 
+function formatFixtureDateLabel(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+    const timestamp = Date.parse(raw);
+    if (!Number.isNaN(timestamp)) {
+      return new Date(timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    }
+  }
+  return raw;
+}
+
 function formatFixtureKickoffTime(fixture) {
   const parsedStartsAt = Date.parse(String(fixture?.startsAt || ""));
   if (!Number.isNaN(parsedStartsAt)) {
@@ -1384,7 +1396,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                     <span className="line-clamp-2 w-full text-xs font-semibold leading-4 text-white [overflow-wrap:anywhere]">{featuredFixture.awayTeam}</span>
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">{featuredFixture.isLive ? featuredFixture.status : featuredFixture.kickoff}</p>
+                <p className="mt-2 text-xs text-slate-500">{featuredFixture.isLive ? featuredFixture.status : formatFixtureDateLabel(featuredFixture.kickoff)}</p>
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   {Object.entries(featuredFixture.odds).slice(0, 3).map(([label, price]) => (
                     <button key={label} type="button" onClick={() => handleTogglePick(featuredFixture, label, price)} className={["rounded-xl border px-2 py-2.5 text-center transition", isPickSelected(featuredFixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-white/5 hover:border-white/25"].join(" ")}>
@@ -1466,7 +1478,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                       <span className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] text-slate-400">
                         <span>{fixture.league}</span>
                         <span className="text-slate-600">&middot;</span>
-                        <span>{fixture.kickoff}</span>
+                        <span>{formatFixtureDateLabel(fixture.kickoff)}</span>
                         <span className="text-slate-600">&middot;</span>
                         <span>{fixture.status}</span>
                       </span>
@@ -1890,7 +1902,7 @@ function MatchCenterPanel({ matchCenter }) {
                 {fixture.country ? <span className="text-slate-600">&middot;</span> : null}
                 {fixture.country ? <span>{fixture.country}</span> : null}
                 <span className="text-slate-600">&middot;</span>
-                <span>{fixture.kickoff}</span>
+                <span>{formatFixtureDateLabel(fixture.kickoff)}</span>
                 <span className="text-slate-600">&middot;</span>
                 <span>{fixture.state}</span>
               </div>
