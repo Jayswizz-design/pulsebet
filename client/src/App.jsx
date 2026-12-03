@@ -796,18 +796,31 @@ function Header({ user, onLogout, isDarkMode, onToggleTheme, oddsFormat, onOddsF
     </nav>
 
     <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto lg:justify-end">
-      <label className="flex basis-full items-center justify-between gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 sm:basis-auto">
-        <span>Odds format</span>
-        <select
-          value={oddsFormat}
-          onChange={(event) => onOddsFormatChange(event.target.value)}
-          aria-label="Odds format"
-          className="bg-transparent text-sm font-semibold text-lime-300 outline-none"
-        >
-          <option value="decimal" className="bg-slate-950 text-white">Decimal</option>
-          <option value="american" className="bg-slate-950 text-white">American</option>
-        </select>
-      </label>
+      <div className="flex basis-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/80 px-3 py-2 sm:basis-auto sm:rounded-full sm:pl-4">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Odds format</span>
+        <div role="group" aria-label="Odds format" className="flex rounded-full border border-white/10 bg-black/30 p-1">
+          <button
+            type="button"
+            aria-pressed={oddsFormat === "decimal"}
+            onClick={() => onOddsFormatChange("decimal")}
+            title="Show odds as decimal numbers, for example 1.85"
+            className={["flex min-h-10 items-center gap-2 rounded-full px-3 text-left transition duration-200", oddsFormat === "decimal" ? "bg-[linear-gradient(135deg,#c9ff4d,#e6ff9b)] text-slate-950 shadow-[0_4px_16px_rgba(201,255,77,0.2)]" : "text-slate-300 hover:bg-white/8 hover:text-white"].join(" ")}
+          >
+            <span aria-hidden="true" className={["grid h-6 w-6 place-items-center rounded-full text-[10px] font-black", oddsFormat === "decimal" ? "bg-slate-950/10" : "bg-lime-300/15 text-lime-300"].join(" ")}>1.x</span>
+            <span><span className="block text-xs font-bold leading-tight">Decimal</span><span className={["block text-[10px] leading-tight", oddsFormat === "decimal" ? "text-slate-700" : "text-slate-500"].join(" ")}>1.85</span></span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={oddsFormat === "american"}
+            onClick={() => onOddsFormatChange("american")}
+            title="Show odds as American values, for example +120"
+            className={["flex min-h-10 items-center gap-2 rounded-full px-3 text-left transition duration-200", oddsFormat === "american" ? "bg-[linear-gradient(135deg,#71defc,#b5f0ff)] text-slate-950 shadow-[0_4px_16px_rgba(113,222,252,0.18)]" : "text-slate-300 hover:bg-white/8 hover:text-white"].join(" ")}
+          >
+            <span aria-hidden="true" className={["grid h-6 w-6 place-items-center rounded-full text-[10px] font-black", oddsFormat === "american" ? "bg-slate-950/10" : "bg-sky-300/15 text-sky-300"].join(" ")}>±</span>
+            <span><span className="block text-xs font-bold leading-tight">American</span><span className={["block text-[10px] leading-tight", oddsFormat === "american" ? "text-slate-700" : "text-slate-500"].join(" ")}>+120</span></span>
+          </button>
+        </div>
+      </div>
       {user ? (
         <>
           <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">
