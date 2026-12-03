@@ -591,27 +591,72 @@ export async function getVerifiedLiveGames() {
       return { source: "iSports API Football Livescores + Main Odds", fixtures, live: fixtures.length > 0 };
     } catch (error) {
       console.error("iSports live feed failed", error?.message || error);
-      return { source: "iSports API temporarily unavailable", fixtures: [], live: false };
+      const fallback = await fetchEspnLiveGames();
+      return { ...fallback, source: "ESPN public scoreboards (iSports unavailable)" };
     }
   }
+  return fetchEspnLiveGames();
+}
 
-  const results = await Promise.allSettled([fetchSportmonksInplay(), sportsDbPremiumApiKey ? fetchSportsDbAllLiveEvents() : Promise.resolve([])]);
-  const sportmonksGames = results[0].status === "fulfilled" ? results[0].value : [];
-  const sportsDbGames = results[1].status === "fulfilled" ? results[1].value : [];
-  if (results[0].status === "rejected") console.error("Sportmonks live feed failed", results[0].reason?.message || results[0].reason);
-  if (results[1].status === "rejected") console.error("TheSportsDB live feed failed", results[1].reason?.message || results[1].reason);
+const espnScoreboardFeeds = [
+  { sport: "Football", path: "soccer/all" },
+  { sport: "American Football", path: "football/nfl" },
+  { sport: "Basketball", path: "basketball/nba" },
+  { sport: "Baseball", path: "baseball/mlb" },
+  { sport: "Ice Hockey", path: "hockey/nhl" }
+];
 
-  const uniqueGames = new Map();
-  for (const fixture of [...sportmonksGames, ...sportsDbGames]) {
-    const key = `${fixture.sport}:${fixture.sourceId || fixture.id}`;
-    if (fixture.homeTeam && fixture.awayTeam) uniqueGames.set(key, fixture);
-  }
-  const configuredSources = [sportmonksToken ? "Sportmonks Football" : null, sportsDbPremiumApiKey ? "TheSportsDB All Sports" : null].filter(Boolean);
-  return {
-    source: configuredSources.join(" + ") || "Configure ISPORTS_API_KEY, SPORTMONKS_API_TOKEN or SPORTSDB_PREMIUM_API_KEY",
-    fixtures: [...uniqueGames.values()].map(({ sortDate, ...fixture }) => fixture),
-    live: sportmonksGames.length > 0 || sportsDbGames.length > 0
+function normalizeEspnEvent(event, sport, leagueName) {
+  const competition = event.competitions?.[0];
+  const competitors = competition?.competitors || [];
+  const home = competitors.find((team) => team.homeAway === "home") || competitors[0];
+  const away = competitors.find((team) => team.homeAway === "away") || competitors[1];
+  if (!home?.team?.displayName || !away?.team?.displayName) return null;
+  const score = (entry) => {
+    const value = Number(entry?.score);
+    return Number.isFinite(value) ? value : null;
   };
+  const homeScore = score(home);
+  const awayScore = score(away);
+  const kickoff = event.date || competition?.date || null;
+  return {
+    id: `espn-${sport}-${event.id}`,
+    sourceId: String(event.id),
+    sport,
+    league: leagueName || competition?.notes?.[0]?.headline || sport,
+    homeTeam: home.team.displayName,
+    awayTeam: away.team.displayName,
+    homeLogo: home.team.logo || null,
+    awayLogo: away.team.logo || null,
+    match: `${home.team.displayName} vs ${away.team.displayName}`,
+    kickoff,
+    status: event.status?.type?.shortDetail || event.status?.type?.detail || "Live",
+    liveScore: homeScore !== null && awayScore !== null ? { home: homeScore, away: awayScore } : null,
+    odds: {},
+    oddsAvailable: false,
+    market: "Match Winner",
+    extraMarkets: []
+  };
+}
+
+async function fetchEspnLiveGames() {
+  const responses = await Promise.allSettled(espnScoreboardFeeds.map(async (feed) => {
+    const response = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${feed.path}/scoreboard`, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error(`ESPN scoreboard ${feed.path} returned ${response.status}`);
+    return { feed, payload: await response.json() };
+  }));
+  const fulfilled = responses.filter((result) => result.status === "fulfilled").map((result) => result.value);
+  responses.filter((result) => result.status === "rejected").forEach((result) => console.error("ESPN scoreboard failed", result.reason?.message || result.reason));
+  if (!fulfilled.length) throw new Error("All keyless scoreboard sources are unavailable.");
+
+  const fixtures = fulfilled.flatMap(({ feed, payload }) => {
+    const leagueName = payload.leagues?.[0]?.name;
+    return toCollection(payload.events)
+      .filter((event) => event.status?.type?.state === "in" && !event.status?.type?.completed)
+      .map((event) => normalizeEspnEvent(event, feed.sport, leagueName))
+      .filter(Boolean);
+  });
+  return { source: "ESPN public scoreboards (no key)", fixtures, live: fixtures.length > 0 };
 }
 
 function isportsData(payload) {

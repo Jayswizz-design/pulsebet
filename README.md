@@ -15,7 +15,7 @@
 - Backend: Node.js, Express, Mongoose
 - Auth: JWT + bcryptjs
 - Payments: Paystack initialize transaction API
-- Data: MongoDB, iSports football livescores and odds, optional TheSportsDB all-sports feed
+- Data: MongoDB, iSports football livescores and odds when configured, ESPN public scoreboards as a no-key live-score fallback
 
 ## Local setup
 
@@ -33,7 +33,7 @@ npm install
 - `PAYSTACK_SECRET_KEY`
 - `PAYSTACK_CALLBACK_URL`
 - `SPORTSDB_API_KEY`
-- `ISPORTS_API_KEY` (iSports Football Live Data and Odds plan access)
+- `ISPORTS_API_KEY` (optional; iSports Football Live Data and Odds plan access; public ESPN scoreboards are used when unset)
 
 3. Start the app:
 
