@@ -585,7 +585,7 @@ function normalizeFixture(fixture, index) {
     odds,
     dataSource: String(fixture?.dataSource || ""),
     oddsProvider: fixture?.oddsProvider || null,
-    trend: String(fixture?.trend || (fixture?.dataSource === "ESPN" ? "Scoreboard data from ESPN" : "")),
+    trend: String(fixture?.trend || ""),
     boost: String(fixture?.boost || fixture?.oddsProvider || "ESPN listing")
   };
 }
@@ -1571,7 +1571,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                 })}
 
                 <div className="mt-4 flex flex-col gap-2 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-                  <span>{fixture.trend}</span>
+                  {fixture.trend ? <span>{fixture.trend}</span> : null}
                   <span className="text-slate-300">{Object.keys(fixture.odds || {}).length ? "Tap any price to add it to the ticket" : "ESPN has not supplied prices for this fixture."}</span>
                 </div>
               </article>
