@@ -628,6 +628,15 @@ function normalizeEspnEvent(event, sport, leagueName) {
   const homeScore = score(home);
   const awayScore = score(away);
   const kickoff = event.date || competition?.date || null;
+  const seasonCompetition = String(event.season?.slug || "")
+    .replace(/^\d{4}(?:-\d{2})?-/, "")
+    .replace(/-/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const competitionName = competition?.altGameNote
+    || competition?.notes?.[0]?.headline
+    || leagueName
+    || seasonCompetition
+    || sport;
   const oddsSnapshot = competition?.odds?.[0];
   const odds = {};
   const addAmericanPrice = (label, value) => {
@@ -643,7 +652,7 @@ function normalizeEspnEvent(event, sport, leagueName) {
     id: `espn-${sport}-${event.id}`,
     sourceId: String(event.id),
     sport,
-    league: leagueName || competition?.notes?.[0]?.headline || sport,
+    league: competitionName,
     homeTeam: home.team.displayName,
     awayTeam: away.team.displayName,
     homeLogo: home.team.logo || null,
