@@ -1359,43 +1359,35 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
           </div>
 
           <article className={["rounded-3xl border p-5", isFallbackFeed ? "border-amber-300/20 bg-[linear-gradient(180deg,rgba(120,53,15,0.35),rgba(2,6,23,0.82))]" : "border-white/10 bg-slate-950/55"].join(" ")}>
-            <div className="flex items-center justify-between gap-3">
-              <span className={["rounded-full border px-3 py-1 text-xs uppercase tracking-[0.22em]", isFallbackFeed ? "border-amber-300/30 bg-amber-300/10 text-amber-100" : "border-lime-300/25 bg-lime-300/10 text-lime-300"].join(" ")}>
-                {livePayload?.live ? "Live Source" : "Fallback Feed"}
-              </span>
-              <span className={["text-xs font-medium", isFallbackFeed ? "text-amber-100" : "text-slate-300"].join(" ")}>{livePayload ? livePayload.source : "Loading"}</span>
-            </div>
-            {isFallbackFeed ? (
-              <div className="mt-4 rounded-2xl border border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm text-amber-50">
-                <p className="font-medium uppercase tracking-[0.18em] text-amber-200">Fallback markets active</p>
-                <p className="mt-2 leading-6 text-amber-50/85">Showing backup scheduled fixtures and backup odds while the live source refreshes.</p>
-              </div>
-            ) : null}
             {featuredFixture ? (
               <>
-                <p className="mt-5 text-xs uppercase tracking-[0.2em] text-slate-400">{featuredFixture.league}</p>
-                <div className="mt-3 flex items-center justify-between gap-4 rounded-3xl border border-white/10 bg-white/5 px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="truncate text-xs font-medium uppercase tracking-[0.18em] text-slate-400">{featuredFixture.league}</p>
+                  <span className={["shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide", featuredFixture.isLive ? "bg-rose-400/10 text-rose-300" : isFallbackFeed ? "bg-amber-300/10 text-amber-200" : "bg-white/5 text-slate-400"].join(" ")}>
+                    {featuredFixture.isLive ? "Live" : isFallbackFeed ? "Backup" : featuredFixture.status}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 sm:px-4">
                   <TeamIdentity name={featuredFixture.homeTeam} logo={featuredFixture.homeLogo} align="left" sport={featuredFixture.sport} />
                   {featuredFixture.liveScore ? (
-                    <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-4 py-2 font-display text-2xl font-bold text-lime-300">
-                      {featuredFixture.liveScore.home} - {featuredFixture.liveScore.away}
+                    <span className="shrink-0 rounded-xl bg-lime-300/10 px-3 py-1.5 font-display text-2xl font-bold tabular-nums text-lime-300">
+                      {featuredFixture.liveScore.home}–{featuredFixture.liveScore.away}
                     </span>
                   ) : (
-                    <span className="rounded-full border border-white/10 bg-slate-950/70 px-4 py-2 text-xs uppercase tracking-[0.2em] text-slate-300">vs</span>
+                    <span className="shrink-0 text-xs font-medium uppercase tracking-widest text-slate-500">vs</span>
                   )}
                   <TeamIdentity name={featuredFixture.awayTeam} logo={featuredFixture.awayLogo} align="right" sport={featuredFixture.sport} />
                 </div>
-                <p className="mt-2 text-sm text-slate-300">{featuredFixture.kickoff} &middot; {featuredFixture.status}</p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <p className="mt-2 text-xs text-slate-500">{featuredFixture.isLive ? featuredFixture.status : featuredFixture.kickoff}</p>
+                <div className="mt-4 grid grid-cols-3 gap-2">
                   {Object.entries(featuredFixture.odds).slice(0, 3).map(([label, price]) => (
-                    <button key={label} type="button" onClick={() => handleTogglePick(featuredFixture, label, price)} className={["rounded-2xl border px-4 py-4 text-left transition hover:-translate-y-0.5", isPickSelected(featuredFixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-white/5 hover:border-white/25"].join(" ")}>
-                      <span className="block text-xs uppercase tracking-[0.18em] text-slate-400">{label}</span>
-                      <span className="mt-2 block font-display text-2xl font-bold text-lime-300">{formatOdds(price, oddsFormat)}</span>
-                      {isPickSelected(featuredFixture, label) ? <span className="mt-2 inline-block rounded-full border border-lime-300/40 px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
+                    <button key={label} type="button" onClick={() => handleTogglePick(featuredFixture, label, price)} className={["rounded-xl border px-2 py-2.5 text-center transition", isPickSelected(featuredFixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-white/5 hover:border-white/25"].join(" ")}>
+                      <span className="block text-[10px] uppercase tracking-wide text-slate-400">{label}</span>
+                      <span className="mt-1 block font-display text-lg font-bold text-lime-300">{formatOdds(price, oddsFormat)}</span>
                     </button>
                   ))}
                 </div>
-                {!Object.keys(featuredFixture.odds || {}).length ? <p className="mt-4 text-sm text-slate-400">ESPN has not supplied odds for this match.</p> : null}
+                {!Object.keys(featuredFixture.odds || {}).length ? <p className="mt-3 text-xs text-slate-500">Odds unavailable</p> : null}
               </>
             ) : null}
           </article>
