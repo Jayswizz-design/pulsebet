@@ -598,6 +598,15 @@ export async function getVerifiedLiveGames() {
   return fetchEspnLiveGames();
 }
 
+export async function getLiveFixtures() {
+  try {
+    return { source: "ESPN public scoreboards (no key)", fixtures: await fetchEspnScoreboards(), live: true };
+  } catch (error) {
+    console.error("ESPN sportsbook feed failed", error?.message || error);
+    return { source: "ESPN scoreboard unavailable", fixtures: [], live: false };
+  }
+}
+
 const espnScoreboardFeeds = [
   { sport: "Football", path: "soccer/all" },
   { sport: "American Football", path: "football/nfl" },
@@ -619,6 +628,17 @@ function normalizeEspnEvent(event, sport, leagueName) {
   const homeScore = score(home);
   const awayScore = score(away);
   const kickoff = event.date || competition?.date || null;
+  const oddsSnapshot = competition?.odds?.[0];
+  const odds = {};
+  const addAmericanPrice = (label, value) => {
+    const american = Number(String(value ?? "").replace("+", ""));
+    if (!Number.isFinite(american) || american === 0) return;
+    const decimal = american > 0 ? 1 + american / 100 : 1 + 100 / Math.abs(american);
+    if (decimal > 1) odds[label] = Number(decimal.toFixed(3));
+  };
+  addAmericanPrice("Home", oddsSnapshot?.moneyline?.home?.close?.odds ?? oddsSnapshot?.moneyline?.home?.open?.odds);
+  addAmericanPrice("Away", oddsSnapshot?.moneyline?.away?.close?.odds ?? oddsSnapshot?.moneyline?.away?.open?.odds);
+  addAmericanPrice("Draw", oddsSnapshot?.drawOdds?.moneyLine);
   return {
     id: `espn-${sport}-${event.id}`,
     sourceId: String(event.id),
@@ -628,18 +648,28 @@ function normalizeEspnEvent(event, sport, leagueName) {
     awayTeam: away.team.displayName,
     homeLogo: home.team.logo || null,
     awayLogo: away.team.logo || null,
+    dataSource: "ESPN",
     match: `${home.team.displayName} vs ${away.team.displayName}`,
     kickoff,
     status: event.status?.type?.shortDetail || event.status?.type?.detail || "Live",
+    isLive: event.status?.type?.state === "in",
     liveScore: homeScore !== null && awayScore !== null ? { home: homeScore, away: awayScore } : null,
-    odds: {},
-    oddsAvailable: false,
+    odds,
+    oddsAvailable: Object.keys(odds).length > 0,
+    oddsProvider: oddsSnapshot?.provider?.displayName || oddsSnapshot?.provider?.name || null,
     market: "Match Winner",
     extraMarkets: []
   };
 }
 
-async function fetchEspnLiveGames() {
+let espnScoreboardCache = null;
+let espnScoreboardCacheExpiresAt = 0;
+let espnScoreboardRequest = null;
+
+async function fetchEspnScoreboards() {
+  if (espnScoreboardCache && espnScoreboardCacheExpiresAt > Date.now()) return espnScoreboardCache;
+  if (espnScoreboardRequest) return espnScoreboardRequest;
+  espnScoreboardRequest = (async () => {
   const responses = await Promise.allSettled(espnScoreboardFeeds.map(async (feed) => {
     const response = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${feed.path}/scoreboard`, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error(`ESPN scoreboard ${feed.path} returned ${response.status}`);
@@ -652,10 +682,23 @@ async function fetchEspnLiveGames() {
   const fixtures = fulfilled.flatMap(({ feed, payload }) => {
     const leagueName = payload.leagues?.[0]?.name;
     return toCollection(payload.events)
-      .filter((event) => event.status?.type?.state === "in" && !event.status?.type?.completed)
+      .filter((event) => ["in", "pre"].includes(event.status?.type?.state) && !event.status?.type?.completed)
       .map((event) => normalizeEspnEvent(event, feed.sport, leagueName))
       .filter(Boolean);
   });
+  espnScoreboardCache = fixtures.sort((left, right) => Number(right.isLive) - Number(left.isLive) || Date.parse(left.kickoff || "") - Date.parse(right.kickoff || ""));
+  espnScoreboardCacheExpiresAt = Date.now() + 60_000;
+  return espnScoreboardCache;
+  })();
+  try {
+    return await espnScoreboardRequest;
+  } finally {
+    espnScoreboardRequest = null;
+  }
+}
+
+async function fetchEspnLiveGames() {
+  const fixtures = (await fetchEspnScoreboards()).filter((fixture) => fixture.isLive);
   return { source: "ESPN public scoreboards (no key)", fixtures, live: fixtures.length > 0 };
 }
 
@@ -1445,7 +1488,7 @@ async function fetchBasketballFixtures() {
   }
 }
 
-export async function getLiveFixtures() {
+async function getLegacyLiveFixtures() {
   try {
     const [topLeagueFixtures, footballRoundFixtures, sportradarTennisFixtures, basketballFixtures, liveEvents, scheduledEvents, extraLeagueEvents] = await Promise.all([
       fetchSportmonksTopLeagueFixtures(),

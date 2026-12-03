@@ -104,7 +104,7 @@ liveGamesRefreshInterval.unref();
 refreshLiveGames();
 
 function isLiveFixture(fixture) {
-  if (fixture?.liveScore) {
+  if (fixture?.isLive === true) {
     return true;
   }
 

@@ -459,6 +459,7 @@ function hashString(value) {
 }
 
 function buildOddsComparison(fixture) {
+  if (fixture?.dataSource === "ESPN") return null;
   const prices = Object.values(fixture?.odds || {}).map((value) => Number(value)).filter((value) => Number.isFinite(value));
   if (!prices.length) {
     return null;
@@ -479,6 +480,7 @@ function buildOddsComparison(fixture) {
 }
 
 function buildFixtureStats(fixture) {
+  if (fixture?.dataSource === "ESPN") return null;
   const seed = hashString(`${fixture?.id || ""}-${fixture?.league || ""}`);
   return {
     homeForm: `${55 + (seed % 35)}%`,
@@ -489,6 +491,7 @@ function buildFixtureStats(fixture) {
 }
 
 function buildExtraMarkets(fixture) {
+  if (fixture?.dataSource === "ESPN") return [];
   const apiMarkets = Array.isArray(fixture?.extraMarkets) ? fixture.extraMarkets : [];
   if (apiMarkets.length > 0) {
     return apiMarkets
@@ -557,10 +560,9 @@ const backupLivePayload = {
 };
 
 function normalizeFixture(fixture, index) {
-  const defaultOdds = { Home: 2.0, Draw: 3.0, Away: 3.0 };
   const odds = fixture?.odds && typeof fixture.odds === "object" && Object.keys(fixture.odds).length
     ? fixture.odds
-    : defaultOdds;
+    : {};
 
   const homeTeam = String(fixture?.homeTeam || "Home Team");
   const awayTeam = String(fixture?.awayTeam || "Away Team");
@@ -577,9 +579,14 @@ function normalizeFixture(fixture, index) {
     kickoff: String(fixture?.kickoff || "Today, 20:00"),
     startsAt: fixture?.startsAt || null,
     status: String(fixture?.status || "Scheduled"),
+    isLive: Boolean(fixture?.isLive),
     market: String(fixture?.market || "1X2"),
     liveScore: fixture?.liveScore || null,
-    odds
+    odds,
+    dataSource: String(fixture?.dataSource || ""),
+    oddsProvider: fixture?.oddsProvider || null,
+    trend: String(fixture?.trend || (fixture?.dataSource === "ESPN" ? "Scoreboard data from ESPN" : "")),
+    boost: String(fixture?.boost || fixture?.oddsProvider || "ESPN listing")
   };
 }
 
@@ -899,23 +906,19 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
         return;
       }
 
-      if (liveJson && Array.isArray(liveJson.fixtures) && liveJson.fixtures.length > 0) {
+      if (liveJson && Array.isArray(liveJson.fixtures) && (liveJson.fixtures.length > 0 || String(liveJson.source || "").includes("ESPN"))) {
         const normalized = normalizeLivePayload(liveJson, "Live feed");
         setLivePayload(normalized);
-        localStorage.setItem(liveCacheKey, JSON.stringify(normalized));
-      } else {
-        const cached = readCachedLivePayload();
-        if (cached) {
-          setLivePayload({
-            ...cached,
-            source: "Cached feed",
-            live: false
-          });
-          setLiveError("Showing cached fixtures while live feed reconnects.");
+        if (normalized.fixtures.length) {
+          localStorage.setItem(liveCacheKey, JSON.stringify(normalized));
         } else {
-          setLivePayload(normalizeLivePayload(backupLivePayload, "PulseBet backup feed"));
-          setLiveError("Showing backup fixtures while live feed reconnects.");
+          localStorage.removeItem(liveCacheKey);
+          setLiveError("ESPN has no live or upcoming fixtures available right now.");
         }
+      } else {
+        localStorage.removeItem(liveCacheKey);
+        setLivePayload({ source: "ESPN scoreboard unavailable", live: false, lastUpdated: new Date().toISOString(), fixtures: [] });
+        setLiveError("ESPN sports data is temporarily unavailable. Refresh to try again.");
       }
 
       const windowJson = await fetchJson("/api/live-now", 2);
@@ -972,8 +975,8 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
 
     if (sortMode === "live") {
       return [...orderedFixtures].sort((left, right) => {
-        const leftLive = left.liveScore || /live|in[- ]play|1st|2nd|ht|minute/i.test(String(left.status || ""));
-        const rightLive = right.liveScore || /live|in[- ]play|1st|2nd|ht|minute/i.test(String(right.status || ""));
+        const leftLive = left.isLive;
+        const rightLive = right.isLive;
         if (leftLive === rightLive) {
           return 0;
         }
@@ -993,7 +996,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
   })();
   const marketFixtures = sortedFixtures.slice(0, visibleFixturesCount);
   const liveGames = fixtures
-    .filter((fixture) => fixture.liveScore || /live|in[- ]play|1st|2nd|ht|minute/i.test(String(fixture.status || "")))
+    .filter((fixture) => fixture.isLive)
     .slice(0, 6);
 
   async function loadTransactions() {
@@ -1392,6 +1395,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                     </button>
                   ))}
                 </div>
+                {!Object.keys(featuredFixture.odds || {}).length ? <p className="mt-4 text-sm text-slate-400">ESPN has not supplied odds for this match.</p> : null}
               </>
             ) : null}
           </article>
@@ -1498,6 +1502,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                       </div>
                     </button>
                   ))}
+                  {!Object.keys(fixture.odds || {}).length ? <p className="rounded-xl border border-white/8 bg-slate-950/35 px-4 py-3 text-sm text-slate-400 sm:col-span-2 xl:col-span-3">ESPN has not supplied current match-winner odds for this game.</p> : null}
                 </div>
                 {[
                   { key: "odds", label: "Odds Comparison" },
@@ -1534,20 +1539,20 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                                   <p className="mt-1 font-display text-xl font-bold text-rose-300">{formatOdds(buildOddsComparison(fixture).worst, oddsFormat)}</p>
                                 </div>
                               </div>
-                            ) : <p className="text-sm text-slate-400">No comparison data available.</p>
+                            ) : <p className="text-sm text-slate-400">{fixture.dataSource === "ESPN" ? "ESPN provides a single bookmaker feed, so a multi-bookmaker comparison is unavailable." : "No comparison data available."}</p>
                           ) : null}
                           {tab.key === "stats" ? (
-                            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                            buildFixtureStats(fixture) ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                               {Object.entries(buildFixtureStats(fixture)).map(([key, value]) => (
                                 <div key={key} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                                   <p className="text-[11px] uppercase tracking-[0.16em] text-slate-400">{key.replace(/([A-Z])/g, " $1").trim()}</p>
                                   <p className="mt-1 text-sm font-semibold text-slate-100">{value}</p>
                                 </div>
                               ))}
-                            </div>
+                            </div> : <p className="text-sm text-slate-400">ESPN has not supplied statistics for this fixture.</p>
                           ) : null}
                           {tab.key === "other" ? (
-                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            buildExtraMarkets(fixture).length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                               {buildExtraMarkets(fixture).map((market) => (
                                 <button key={`${fixture.id}-${market.label}`} type="button" onClick={() => handleTogglePick(fixture, market.label, market.price)} className={["flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition hover:-translate-y-0.5", isPickSelected(fixture, market.label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900"].join(" ")}>
                                   <span className="min-w-0 pr-2 text-xs uppercase tracking-[0.14em] text-slate-300">{market.label}</span>
@@ -1557,7 +1562,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                                   </div>
                                 </button>
                               ))}
-                            </div>
+                            </div> : <p className="text-sm text-slate-400">ESPN has not supplied additional markets for this fixture.</p>
                           ) : null}
                         </div>
                       ) : null}
@@ -1567,7 +1572,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
 
                 <div className="mt-4 flex flex-col gap-2 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between">
                   <span>{fixture.trend}</span>
-                  <span className="text-slate-300">Tap any price to add it to the ticket</span>
+                  <span className="text-slate-300">{Object.keys(fixture.odds || {}).length ? "Tap any price to add it to the ticket" : "ESPN has not supplied prices for this fixture."}</span>
                 </div>
               </article>
             ))}
