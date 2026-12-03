@@ -608,7 +608,7 @@ export async function getVerifiedLiveGames() {
   }
   const configuredSources = [sportmonksToken ? "Sportmonks Football" : null, sportsDbPremiumApiKey ? "TheSportsDB All Sports" : null].filter(Boolean);
   return {
-    source: configuredSources.join(" + ") || "Configure SPORTMONKS_API_TOKEN or SPORTSDB_PREMIUM_API_KEY",
+    source: configuredSources.join(" + ") || "Configure ISPORTS_API_KEY, SPORTMONKS_API_TOKEN or SPORTSDB_PREMIUM_API_KEY",
     fixtures: [...uniqueGames.values()].map(({ sortDate, ...fixture }) => fixture),
     live: sportmonksGames.length > 0 || sportsDbGames.length > 0
   };
