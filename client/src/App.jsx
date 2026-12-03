@@ -343,6 +343,20 @@ function formatNaira(value) {
   return nairaFormatter.format(Number(value) || 0);
 }
 
+function formatOdds(value, format = "decimal") {
+  const odds = Number(value);
+  if (!Number.isFinite(odds) || odds <= 1) {
+    return "—";
+  }
+  if (format !== "american") {
+    return odds.toFixed(2);
+  }
+  if (odds >= 2) {
+    return "+" + Math.round((odds - 1) * 100);
+  }
+  return "−" + Math.round(100 / (odds - 1));
+}
+
 function parseKickoffToTimestamp(kickoffLabel) {
   const value = String(kickoffLabel || "").trim();
   if (!value) {
@@ -611,6 +625,7 @@ function App() {
   const [sports, setSports] = useState([]);
   const [auth, setAuth] = useState({ user: null, token: null, loading: true });
   const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem("pulsebet-theme") !== "light");
+  const [oddsFormat, setOddsFormat] = useState(() => localStorage.getItem("pulsebet-odds-format") === "american" ? "american" : "decimal");
 
   useEffect(() => {
     fetch(`${apiBase}/api/sports`)
@@ -656,6 +671,10 @@ function App() {
     document.documentElement.classList.toggle("light", !isDarkMode);
   }, [isDarkMode]);
 
+  useEffect(() => {
+    localStorage.setItem("pulsebet-odds-format", oddsFormat);
+  }, [oddsFormat]);
+
   function addToSlip(fixture, label, price) {
     setBetSlip((current) => {
       const id = `${fixture.id}-${label}`;
@@ -700,7 +719,7 @@ function App() {
     <BrowserRouter>
       <div className={["min-h-screen", isDarkMode ? "bg-brand text-slate-50" : "bg-slate-100 text-slate-900"].join(" ")}>
         <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-360 flex-col px-2 py-3 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
-          <Header user={auth.user} onLogout={handleLogout} isDarkMode={isDarkMode} onToggleTheme={() => setIsDarkMode((current) => !current)} />
+          <Header user={auth.user} onLogout={handleLogout} isDarkMode={isDarkMode} onToggleTheme={() => setIsDarkMode((current) => !current)} oddsFormat={oddsFormat} onOddsFormatChange={setOddsFormat} />
           <Routes>
             <Route
               path="/"
@@ -713,14 +732,15 @@ function App() {
                   onClearSlip={clearSlip}
                   user={auth.user}
                   token={auth.token}
+                  oddsFormat={oddsFormat}
                 />
               }
             />
             <Route path="/selections" element={<SelectionsWorkflowPage sports={sports} />} />
-            <Route path="/virtual" element={<VirtualGamesPage sports={sports} />} />
+            <Route path="/virtual" element={<VirtualGamesPage sports={sports} oddsFormat={oddsFormat} />} />
             <Route
               path="/dashboard"
-              element={auth.loading ? null : auth.user ? <DashboardPage user={auth.user} betSlip={betSlip} /> : <Navigate to="/login" replace />}
+              element={auth.loading ? null : auth.user ? <DashboardPage user={auth.user} betSlip={betSlip} oddsFormat={oddsFormat} /> : <Navigate to="/login" replace />}
             />
             <Route
               path="/login"
@@ -738,7 +758,7 @@ function App() {
   );
 }
 
-function Header({ user, onLogout, isDarkMode, onToggleTheme }) {
+function Header({ user, onLogout, isDarkMode, onToggleTheme, oddsFormat, onOddsFormatChange }) {
   const headerNavItems = user ? navItems.concat({ to: '/dashboard', label: 'Dashboard' }) : navItems;
   return (
     <header className="mb-4 rounded-2xl border border-white/10 bg-slate-950/65 px-3 py-3 shadow-2xl shadow-black/20 backdrop-blur sm:rounded-[28px] sm:px-4 sm:py-4 xl:px-6">
@@ -775,6 +795,18 @@ function Header({ user, onLogout, isDarkMode, onToggleTheme }) {
     </nav>
 
     <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto lg:justify-end">
+      <label className="flex basis-full items-center justify-between gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 sm:basis-auto">
+        <span>Odds format</span>
+        <select
+          value={oddsFormat}
+          onChange={(event) => onOddsFormatChange(event.target.value)}
+          aria-label="Odds format"
+          className="bg-transparent text-sm font-semibold text-lime-300 outline-none"
+        >
+          <option value="decimal" className="bg-slate-950 text-white">Decimal</option>
+          <option value="american" className="bg-slate-950 text-white">American</option>
+        </select>
+      </label>
       {user ? (
         <>
           <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">
@@ -810,7 +842,7 @@ function Header({ user, onLogout, isDarkMode, onToggleTheme }) {
   );
 }
 
-function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClearSlip, user, token }) {
+function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClearSlip, user, token, oddsFormat }) {
   const location = useLocation();
   const navigate = useNavigate();
   const initialSport = (() => {
@@ -1255,6 +1287,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
           onPlaceBet={handlePlaceBet}
           isPlacingBet={isPlacingBet}
           placeBetMessage={placeBetMessage}
+          oddsFormat={oddsFormat}
         />
 
         <WalletDepositPanel user={user} depositAmount={depositAmount} setDepositAmount={setDepositAmount} handleDeposit={handleDeposit} depositMessage={depositMessage} isInitializingDeposit={isInitializingDeposit} depositMethod={depositMethod} setDepositMethod={setDepositMethod} />
@@ -1263,6 +1296,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
           transactions={transactions}
           isLoading={isTransactionsLoading}
           error={transactionsError}
+          oddsFormat={oddsFormat}
         />
         <SidebarAdsPanel sports={sports} />
       </aside>
@@ -1319,7 +1353,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                   {Object.entries(featuredFixture.odds).slice(0, 3).map(([label, price]) => (
                     <button key={label} type="button" onClick={() => handleTogglePick(featuredFixture, label, price)} className={["rounded-2xl border px-4 py-4 text-left transition hover:-translate-y-0.5", isPickSelected(featuredFixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-white/5 hover:border-white/25"].join(" ")}>
                       <span className="block text-xs uppercase tracking-[0.18em] text-slate-400">{label}</span>
-                      <span className="mt-2 block font-display text-2xl font-bold text-lime-300">{price}</span>
+                      <span className="mt-2 block font-display text-2xl font-bold text-lime-300">{formatOdds(price, oddsFormat)}</span>
                       {isPickSelected(featuredFixture, label) ? <span className="mt-2 inline-block rounded-full border border-lime-300/40 px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
                     </button>
                   ))}
@@ -1425,7 +1459,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                     <button key={label} type="button" onClick={() => handleTogglePick(fixture, label, price)} className={["flex items-center justify-between rounded-2xl border px-4 py-4 text-left transition hover:-translate-y-0.5", isPickSelected(fixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900"].join(" ")}>
                       <span className="text-sm text-slate-300">{label}</span>
                       <div className="text-right">
-                        <span className="font-display text-xl font-bold text-lime-300">{price}</span>
+                        <span className="font-display text-xl font-bold text-lime-300">{formatOdds(price, oddsFormat)}</span>
                         {isPickSelected(fixture, label) ? <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
                       </div>
                     </button>
@@ -1455,15 +1489,15 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                               <div className="grid gap-2 sm:grid-cols-3">
                                 <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                                   <p className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Best</p>
-                                  <p className="mt-1 font-display text-xl font-bold text-emerald-300">{buildOddsComparison(fixture).best}</p>
+                                  <p className="mt-1 font-display text-xl font-bold text-emerald-300">{formatOdds(buildOddsComparison(fixture).best, oddsFormat)}</p>
                                 </div>
                                 <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                                   <p className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Average</p>
-                                  <p className="mt-1 font-display text-xl font-bold text-slate-100">{buildOddsComparison(fixture).average}</p>
+                                  <p className="mt-1 font-display text-xl font-bold text-slate-100">{formatOdds(buildOddsComparison(fixture).average, oddsFormat)}</p>
                                 </div>
                                 <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                                   <p className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Worst</p>
-                                  <p className="mt-1 font-display text-xl font-bold text-rose-300">{buildOddsComparison(fixture).worst}</p>
+                                  <p className="mt-1 font-display text-xl font-bold text-rose-300">{formatOdds(buildOddsComparison(fixture).worst, oddsFormat)}</p>
                                 </div>
                               </div>
                             ) : <p className="text-sm text-slate-400">No comparison data available.</p>
@@ -1484,7 +1518,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                                 <button key={`${fixture.id}-${market.label}`} type="button" onClick={() => handleTogglePick(fixture, market.label, market.price)} className={["flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition hover:-translate-y-0.5", isPickSelected(fixture, market.label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900"].join(" ")}>
                                   <span className="min-w-0 pr-2 text-xs uppercase tracking-[0.14em] text-slate-300">{market.label}</span>
                                   <div className="shrink-0 text-right">
-                                    <span className="font-display text-lg font-bold text-lime-300">{market.price}</span>
+                                    <span className="font-display text-lg font-bold text-lime-300">{formatOdds(market.price, oddsFormat)}</span>
                                     {isPickSelected(fixture, market.label) ? <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
                                   </div>
                                 </button>
@@ -1553,7 +1587,8 @@ function QuickTicketPanel({
   estimatedReturn,
   onPlaceBet,
   isPlacingBet,
-  placeBetMessage
+  placeBetMessage,
+  oddsFormat
 }) {
   return (
     <section className="panel-card p-5">
@@ -1603,7 +1638,7 @@ function QuickTicketPanel({
               </div>
               <div className="mt-4 flex items-center justify-between text-sm">
                 <span className="text-slate-400">{pick.label}</span>
-                <span className="font-display text-xl font-bold text-lime-300">{pick.price}</span>
+                <span className="font-display text-xl font-bold text-lime-300">{formatOdds(pick.price, oddsFormat)}</span>
               </div>
             </article>
           ))}
@@ -1625,7 +1660,7 @@ function QuickTicketPanel({
       <div className="grid gap-3 border-t border-white/10 pt-4 text-sm sm:grid-cols-3 xl:grid-cols-1">
         <SummaryRow label={betType === "single" ? "Stake per pick" : "Stake"} value={formatNaira(Math.max(100, Number(stake) || 0))} />
         <SummaryRow label="Total Stake" value={formatNaira(totalStake)} />
-        <SummaryRow label="Total Odds" value={betSlip.length ? totalOdds.toFixed(2) : "0.00"} />
+        <SummaryRow label="Total Odds" value={betSlip.length ? formatOdds(totalOdds, oddsFormat) : "—"} />
         <SummaryRow label="Potential Return" value={formatNaira(estimatedReturn)} />
       </div>
 
@@ -1679,7 +1714,7 @@ function WalletDepositPanel({ user, depositAmount, setDepositAmount, handleDepos
   );
 }
 
-function TransactionHistoryPanel({ user, transactions, isLoading, error }) {
+function TransactionHistoryPanel({ user, transactions, isLoading, error, oddsFormat }) {
   return (
     <section className="panel-card p-5">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -1708,7 +1743,7 @@ function TransactionHistoryPanel({ user, transactions, isLoading, error }) {
               <div className="mt-3 grid gap-2 text-sm text-slate-300">
                 <p>Picks: {ticket.picksCount} ({ticket.betType})</p>
                 <p>Stake: {formatNaira(ticket.totalStake || ticket.stake)}</p>
-                <p>Odds: {Number(ticket.totalOdds || 0).toFixed(2)}</p>
+                <p>Odds: {formatOdds(ticket.totalOdds, oddsFormat)}</p>
                 <p>Payout: {formatNaira(ticket.totalPayout || ticket.potentialReturn)}</p>
               </div>
             </article>
@@ -2071,7 +2106,7 @@ function PlayerAvatar({ name, image }) {
     </div>
   );
 }
-function DashboardPage({ user, betSlip }) {
+function DashboardPage({ user, betSlip, oddsFormat }) {
   const accountHighlights = [
     { label: "Account Name", value: user?.name || "PulseBet Member" },
     { label: "Email", value: user?.email || "No email available" },
@@ -2180,7 +2215,7 @@ const virtualGamePhotos = {
   }
 };
 
-function VirtualGamesPage({ sports }) {
+function VirtualGamesPage({ sports, oddsFormat }) {
   const [games, setGames] = useState([]);
   const [activeGame, setActiveGame] = useState(null);
   const [activeCategory, setActiveCategory] = useState("All");
@@ -2334,7 +2369,7 @@ function VirtualGamesPage({ sports }) {
           })}
         </section>
       </section>
-      {activeGame ? <VirtualGameModal game={activeGame} onClose={() => setActiveGame(null)} /> : null}
+      {activeGame ? <VirtualGameModal game={activeGame} oddsFormat={oddsFormat} onClose={() => setActiveGame(null)} /> : null}
     </main>
   );
 }
@@ -2360,7 +2395,7 @@ function getVirtualGamePickOptions(game) {
   ];
 }
 
-function VirtualGameModal({ game, onClose }) {
+function VirtualGameModal({ game, onClose, oddsFormat }) {
   const [selectedPick, setSelectedPick] = useState("");
   const [stakeAmount, setStakeAmount] = useState("100");
   const [phase, setPhase] = useState("ready");
@@ -2459,7 +2494,7 @@ function VirtualGameModal({ game, onClose }) {
                 {pickOptions.map((option) => (
                   <button key={option.id} type="button" disabled={phase === "loading"} aria-pressed={selectedPick === option.id} onClick={() => setSelectedPick(option.id)} className={["rounded-2xl border px-4 py-4 text-left transition disabled:cursor-wait", selectedPick === option.id ? "border-lime-300/55 bg-lime-300/12 text-lime-100" : "border-white/10 bg-white/4 text-slate-200 hover:border-white/25 hover:bg-white/8"].join(" ")}>
                     <span className="font-semibold">{option.label}</span>
-                    <span className="mt-1 block text-xs text-slate-400">Practice odds {option.odds.toFixed(2)}×</span>
+                    <span className="mt-1 block text-xs text-slate-400">Practice odds {formatOdds(option.odds, oddsFormat)}</span>
                   </button>
                 ))}
               </div>
