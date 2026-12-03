@@ -78,7 +78,7 @@ Required env:
 This repo includes [vercel.json](./vercel.json).
 
 Recommended Vercel environment variable:
-- `VITE_API_URL=https://pulsebet-api.onrender.com`
+- `VITE_API_URL=https://pulsebet.onrender.com`
 
 A production default is also provided in [client/.env.production](./client/.env.production).
 
@@ -110,7 +110,7 @@ Required Render env vars:
 - `SPORTSDB_API_KEY`
 
 Expected backend URL:
-- `https://pulsebet-api.onrender.com`
+- `https://pulsebet.onrender.com`
 
 ## GitHub push
 

@@ -27,7 +27,7 @@ function resolveApiBase() {
     return "http://localhost:4000";
   }
 
-  return "https://pulsebet-api.onrender.com";
+  return "https://pulsebet.onrender.com";
 }
 
 const apiBase = resolveApiBase();
@@ -377,6 +377,22 @@ function parseKickoffToTimestamp(kickoffLabel) {
   return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
 }
 
+function parseFixtureStartTimestamp(fixture) {
+  const parsedStartsAt = Date.parse(String(fixture?.startsAt || ""));
+  if (!Number.isNaN(parsedStartsAt)) {
+    return parsedStartsAt;
+  }
+  return parseKickoffToTimestamp(fixture?.kickoff);
+}
+
+function formatFixtureKickoffTime(fixture) {
+  const parsedStartsAt = Date.parse(String(fixture?.startsAt || ""));
+  if (!Number.isNaN(parsedStartsAt)) {
+    return new Date(parsedStartsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  return String(fixture?.kickoff || "");
+}
+
 function resolveFixtureCountry(fixture) {
   const league = String(fixture?.league || "").toLowerCase();
   const sport = String(fixture?.sport || "").toLowerCase();
@@ -545,6 +561,7 @@ function normalizeFixture(fixture, index) {
     homeLogo: fixture?.homeLogo || resolveClubLogo(homeTeam),
     awayLogo: fixture?.awayLogo || resolveClubLogo(awayTeam),
     kickoff: String(fixture?.kickoff || "Today, 20:00"),
+    startsAt: fixture?.startsAt || null,
     status: String(fixture?.status || "Scheduled"),
     market: String(fixture?.market || "1X2"),
     liveScore: fixture?.liveScore || null,
@@ -725,60 +742,71 @@ function Header({ user, onLogout, isDarkMode, onToggleTheme }) {
   const headerNavItems = user ? navItems.concat({ to: '/dashboard', label: 'Dashboard' }) : navItems;
   return (
     <header className="mb-4 rounded-2xl border border-white/10 bg-slate-950/65 px-3 py-3 shadow-2xl shadow-black/20 backdrop-blur sm:rounded-[28px] sm:px-4 sm:py-4 xl:px-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[linear-gradient(135deg,#c9ff4d,#71defc)] font-display text-lg font-bold text-slate-950">
-            PB
-          </div>
-          <div>
-            <p className="font-display text-xl font-bold">PulseBet</p>
-            <p className="text-xs text-slate-400 sm:text-sm">Live sportsbook, virtual games, secure deposits</p>
-          </div>
-        </div>
-
-        <nav className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1 lg:w-auto lg:flex-wrap lg:overflow-visible">
-          {headerNavItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                [
-                  "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm transition",
-                  isActive ? "bg-lime-300 text-slate-950" : "text-slate-300 hover:bg-white/8"
-                ].join(" ")
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto lg:justify-end">
-          {user ? (
-            <>
-              <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">
-                {user.name}
-              </div>
-              <button
-                type="button"
-                onClick={onLogout}
-                className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none"
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none">
-                Login
-              </Link>
-              <Link to="/register" className="flex-1 rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-2 text-center text-sm font-semibold text-slate-950 transition hover:-translate-y-0.5 sm:flex-none">
-                Register
-              </Link>
-            </>
-          )}
-        </div>
+  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[linear-gradient(135deg,#c9ff4d,#71defc)] font-display text-lg font-bold text-slate-950">
+        PB
       </div>
-    </header>
+      <div>
+        <p className="font-display text-xl font-bold">PulseBet</p>
+        <p className="text-xs text-slate-400 sm:text-sm">
+          Live sportsbook, virtual games, secure deposits
+        </p>
+      </div>
+    </div>
+
+    <nav className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1 lg:w-auto lg:flex-wrap lg:overflow-visible">
+      {headerNavItems.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          className={({ isActive }) =>
+            [
+              "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm transition",
+              isActive
+                ? "bg-lime-300 text-slate-950"
+                : "text-slate-300 hover:bg-white/8",
+            ].join(" ")
+          }
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+
+    <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto lg:justify-end">
+      {user ? (
+        <>
+          <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">
+            {user.name}
+          </div>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none"
+          >
+            Log out
+          </button>
+        </>
+      ) : (
+        <>
+          <Link
+            to="/login"
+            className="flex-1 rounded-full border border-white/12 bg-white/5 px-4 py-2 text-center text-sm text-slate-200 transition hover:border-white/25 hover:bg-white/10 sm:flex-none"
+          >
+            Login
+          </Link>
+          <Link
+            to="/register"
+            className="flex-1 rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-2 text-center text-sm font-semibold text-slate-950 transition hover:-translate-y-0.5 sm:flex-none"
+          >
+            Register
+          </Link>
+        </>
+      )}
+    </div>
+  </div>
+</header>
   );
 }
 
@@ -797,6 +825,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
   const [depositAmount, setDepositAmount] = useState(5000);
   const [depositMessage, setDepositMessage] = useState("");
   const [isInitializingDeposit, setIsInitializingDeposit] = useState(false);
+  const [depositMethod, setDepositMethod] = useState("card");
   const [betType, setBetType] = useState("multiple");
   const [stake, setStake] = useState(100);
   const [isPlacingBet, setIsPlacingBet] = useState(false);
@@ -912,7 +941,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
   const countryFilteredFixtures = selectedCountry === "all"
     ? filteredFixtures
     : filteredFixtures.filter((fixture) => resolveFixtureCountry(fixture) === selectedCountry);
-  const orderedFixtures = [...countryFilteredFixtures].sort((left, right) => parseKickoffToTimestamp(left.kickoff) - parseKickoffToTimestamp(right.kickoff));
+  const orderedFixtures = [...countryFilteredFixtures].sort((left, right) => parseFixtureStartTimestamp(left) - parseFixtureStartTimestamp(right));
   const sortedFixtures = (() => {
     if (sortMode === "time") {
       return orderedFixtures;
@@ -1057,6 +1086,20 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
     )
     : 0;
 
+  function isPickSelected(fixture, label) {
+    const pickId = `${fixture.id}-${label}`;
+    return betSlip.some((pick) => pick.id === pickId);
+  }
+
+  function handleTogglePick(fixture, label, price) {
+    const pickId = `${fixture.id}-${label}`;
+    if (betSlip.some((pick) => pick.id === pickId)) {
+      onRemoveFromSlip(pickId);
+      return;
+    }
+    onAddToSlip(fixture, label, price);
+  }
+
   async function handlePlaceBet() {
     setPlaceBetMessage("");
 
@@ -1123,7 +1166,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ amount: numericAmount })
+        body: JSON.stringify({ amount: numericAmount, method: depositMethod })
       });
 
       const payload = await response.json();
@@ -1214,7 +1257,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
           placeBetMessage={placeBetMessage}
         />
 
-        <WalletDepositPanel user={user} depositAmount={depositAmount} setDepositAmount={setDepositAmount} handleDeposit={handleDeposit} depositMessage={depositMessage} isInitializingDeposit={isInitializingDeposit} />
+        <WalletDepositPanel user={user} depositAmount={depositAmount} setDepositAmount={setDepositAmount} handleDeposit={handleDeposit} depositMessage={depositMessage} isInitializingDeposit={isInitializingDeposit} depositMethod={depositMethod} setDepositMethod={setDepositMethod} />
         <TransactionHistoryPanel
           user={user}
           transactions={transactions}
@@ -1274,9 +1317,10 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                 <p className="mt-2 text-sm text-slate-300">{featuredFixture.kickoff} &middot; {featuredFixture.status}</p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-3">
                   {Object.entries(featuredFixture.odds).slice(0, 3).map(([label, price]) => (
-                    <button key={label} type="button" onClick={() => onAddToSlip(featuredFixture, label, price)} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4 text-left transition hover:-translate-y-0.5 hover:border-white/25">
+                    <button key={label} type="button" onClick={() => handleTogglePick(featuredFixture, label, price)} className={["rounded-2xl border px-4 py-4 text-left transition hover:-translate-y-0.5", isPickSelected(featuredFixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-white/5 hover:border-white/25"].join(" ")}>
                       <span className="block text-xs uppercase tracking-[0.18em] text-slate-400">{label}</span>
                       <span className="mt-2 block font-display text-2xl font-bold text-lime-300">{price}</span>
+                      {isPickSelected(featuredFixture, label) ? <span className="mt-2 inline-block rounded-full border border-lime-300/40 px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
                     </button>
                   ))}
                 </div>
@@ -1332,26 +1376,44 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
 
           <div className="mt-5 grid gap-4">
             {marketFixtures.map((fixture) => (
-              <article key={fixture.id} className={["rounded-3xl border p-5", isFallbackFeed ? "border-amber-300/15 bg-white/6" : "border-white/10 bg-white/4.5"].join(" ")}>
+              <article key={fixture.id} className={["rounded-3xl border p-5 transition-colors", isFallbackFeed ? "border-amber-300/15 bg-white/6" : "border-white/10 bg-white/4.5"].join(" ")}>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] text-slate-400">
-                      <span>{fixture.league}</span>
-                      <span className="text-slate-600">&middot;</span>
-                      <span>{fixture.kickoff}</span>
-                      <span className="text-slate-600">&middot;</span>
-                      <span>{fixture.status}</span>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleDropdownTab(fixture.id, "other")}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          toggleDropdownTab(fixture.id, "other");
+                        }
+                      }}
+                      aria-expanded={Boolean(openDropdownTabs[`${fixture.id}:other`])}
+                      aria-controls={`fixture-options-${String(fixture.id).replace(/[^a-zA-Z0-9_-]/g, "-")}`}
+                      className="group block w-full rounded-[22px] text-left outline-none focus-visible:ring-2 focus-visible:ring-lime-300/70"
+                    >
+                      <span className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] text-slate-400">
+                        <span>{fixture.league}</span>
+                        <span className="text-slate-600">&middot;</span>
+                        <span>{fixture.kickoff}</span>
+                        <span className="text-slate-600">&middot;</span>
+                        <span>{fixture.status}</span>
+                      </span>
+                      <span className="mt-3 flex items-center justify-between gap-4 rounded-[22px] border border-white/10 bg-slate-950/45 px-4 py-4 transition group-hover:border-lime-300/30 group-hover:bg-slate-950/70">
+                        <TeamIdentity name={fixture.homeTeam} logo={fixture.homeLogo} align="left" compact sport={fixture.sport} />
+                        {fixture.liveScore ? (
+                          <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-3 py-1 font-display text-lg font-bold text-lime-300">{fixture.liveScore.home} - {fixture.liveScore.away}</span>
+                        ) : (
+                          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-slate-300">vs</span>
+                        )}
+                        <TeamIdentity name={fixture.awayTeam} logo={fixture.awayLogo} align="right" compact sport={fixture.sport} />
+                      </span>
+                      <span className="mt-3 flex items-center justify-between gap-3">
+                        <span className="text-sm text-slate-300">{fixture.market}</span>
+                        <span className="text-[11px] uppercase tracking-[0.16em] text-lime-300">{openDropdownTabs[`${fixture.id}:other`] ? "Hide extra markets −" : "More game options +"}</span>
+                      </span>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-4 rounded-[22px] border border-white/10 bg-slate-950/45 px-4 py-4">
-                      <TeamIdentity name={fixture.homeTeam} logo={fixture.homeLogo} align="left" compact sport={fixture.sport} />
-                      {fixture.liveScore ? (
-                        <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-3 py-1 font-display text-lg font-bold text-lime-300">{fixture.liveScore.home} - {fixture.liveScore.away}</span>
-                      ) : (
-                        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-slate-300">vs</span>
-                      )}
-                      <TeamIdentity name={fixture.awayTeam} logo={fixture.awayLogo} align="right" compact sport={fixture.sport} />
-                    </div>
-                    <p className="mt-3 text-sm text-slate-300">{fixture.market}</p>
                   </div>
                   <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-lime-300">
                     {fixture.boost}
@@ -1360,9 +1422,12 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {Object.entries(fixture.odds).map(([label, price]) => (
-                    <button key={label} type="button" onClick={() => onAddToSlip(fixture, label, price)} className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-4 text-left transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-slate-900">
+                    <button key={label} type="button" onClick={() => handleTogglePick(fixture, label, price)} className={["flex items-center justify-between rounded-2xl border px-4 py-4 text-left transition hover:-translate-y-0.5", isPickSelected(fixture, label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900"].join(" ")}>
                       <span className="text-sm text-slate-300">{label}</span>
-                      <span className="font-display text-xl font-bold text-lime-300">{price}</span>
+                      <div className="text-right">
+                        <span className="font-display text-xl font-bold text-lime-300">{price}</span>
+                        {isPickSelected(fixture, label) ? <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -1374,7 +1439,7 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                   const stateKey = `${fixture.id}:${tab.key}`;
                   const isOpen = Boolean(openDropdownTabs[stateKey]);
                   return (
-                    <div key={tab.key} className="mt-4 rounded-2xl border border-white/10 bg-slate-950/45">
+                    <div key={tab.key} id={tab.key === "other" ? `fixture-options-${String(fixture.id).replace(/[^a-zA-Z0-9_-]/g, "-")}` : undefined} className="mt-4 rounded-2xl border border-white/10 bg-slate-950/45">
                       <button
                         type="button"
                         onClick={() => toggleDropdownTab(fixture.id, tab.key)}
@@ -1416,9 +1481,12 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                           {tab.key === "other" ? (
                             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                               {buildExtraMarkets(fixture).map((market) => (
-                                <button key={`${fixture.id}-${market.label}`} type="button" onClick={() => onAddToSlip(fixture, market.label, market.price)} className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-slate-900">
+                                <button key={`${fixture.id}-${market.label}`} type="button" onClick={() => handleTogglePick(fixture, market.label, market.price)} className={["flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition hover:-translate-y-0.5", isPickSelected(fixture, market.label) ? "border-lime-300/45 bg-lime-300/12" : "border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900"].join(" ")}>
                                   <span className="min-w-0 pr-2 text-xs uppercase tracking-[0.14em] text-slate-300">{market.label}</span>
-                                  <span className="shrink-0 font-display text-lg font-bold text-lime-300">{market.price}</span>
+                                  <div className="shrink-0 text-right">
+                                    <span className="font-display text-lg font-bold text-lime-300">{market.price}</span>
+                                    {isPickSelected(fixture, market.label) ? <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-lime-200">Added</span> : null}
+                                  </div>
                                 </button>
                               ))}
                             </div>
@@ -1573,18 +1641,38 @@ function QuickTicketPanel({
     </section>
   );
 }
-function WalletDepositPanel({ user, depositAmount, setDepositAmount, handleDeposit, depositMessage, isInitializingDeposit }) {
+function WalletDepositPanel({ user, depositAmount, setDepositAmount, handleDeposit, depositMessage, isInitializingDeposit, depositMethod, setDepositMethod }) {
+  const methods = [
+    { id: "card", label: "Card" },
+    { id: "bank", label: "Bank" },
+    { id: "ussd", label: "USSD" },
+    { id: "transfer", label: "Transfer" },
+    { id: "mobile_money", label: "Mobile Money" }
+  ];
+
   return (
     <section className="panel-card p-5">
       <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Wallet Deposit</p>
-      <h2 className="mt-2 font-display text-2xl font-bold">Fund with Paystack (NGN)</h2>
-      <p className="mt-3 text-sm leading-6 text-slate-400">{user ? `Signed in as ${user.email}. Deposits are initialized in Nigerian naira through a JWT-protected backend route.` : "Log in to initialize a secure Paystack deposit from your wallet panel."}</p>
+      <h2 className="mt-2 font-display text-2xl font-bold">Fund Wallet (NGN)</h2>
+      <p className="mt-3 text-sm leading-6 text-slate-400">{user ? `Signed in as ${user.email}. Choose a deposit method to initialize a secure payment flow.` : "Log in to initialize a secure deposit from your wallet panel."}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        {methods.map((method) => (
+          <button
+            key={method.id}
+            type="button"
+            onClick={() => setDepositMethod(method.id)}
+            className={["rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition", depositMethod === method.id ? "border-lime-300/45 bg-lime-300/12 text-lime-200" : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"].join(" ")}
+          >
+            {method.label}
+          </button>
+        ))}
+      </div>
       <label className="mt-5 block text-sm text-slate-300">
         Deposit amount (NGN)
         <input type="number" min="100" value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-lime-300/35" />
       </label>
       <button type="button" disabled={isInitializingDeposit} onClick={handleDeposit} className="mt-4 w-full rounded-full border border-white/12 bg-white/5 px-4 py-3 font-medium text-slate-100 transition hover:border-white/25 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60">
-        {isInitializingDeposit ? "Initializing..." : "Deposit in naira via Paystack"}
+        {isInitializingDeposit ? "Initializing..." : `Deposit via ${methods.find((item) => item.id === depositMethod)?.label || "Paystack"}`}
       </button>
       {depositMessage ? <p className="mt-3 text-sm text-amber-200">{depositMessage}</p> : null}
     </section>
@@ -1832,7 +1920,10 @@ function LiveWindowPanel({ payload }) {
           <article key={`window-${fixture.id}`} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
             <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">{fixture.league}</p>
             <p className="mt-1 text-sm font-medium text-white">{fixture.match}</p>
-            <p className="mt-1 text-xs text-slate-300">{fixture.kickoff} · {fixture.status}</p>
+            {fixture.liveScore ? (
+              <p className="mt-1 font-display text-lg font-bold text-lime-300">{fixture.liveScore.home} - {fixture.liveScore.away}</p>
+            ) : null}
+            <p className="mt-1 text-xs text-slate-300">{formatFixtureKickoffTime(fixture)} · {fixture.status}</p>
           </article>
         ))}
         {fixtures.length === 0 ? (
@@ -2058,27 +2149,109 @@ function DashboardPage({ user, betSlip }) {
   );
 }
 
+const virtualGamePhotos = {
+  football: {
+    src: "https://images.unsplash.com/photo-1780255451318-c9355459692a?auto=format&fit=crop&w=1200&q=82",
+    alt: "A football match viewed from above in a stadium"
+  },
+  racing: {
+    src: "https://images.unsplash.com/photo-1755972202476-3d66ad4964c0?auto=format&fit=crop&w=1200&q=82",
+    alt: "Jockeys racing horses around a track"
+  },
+  basketball: {
+    src: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=82",
+    alt: "Basketball action on the court"
+  },
+  tennis: {
+    src: "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=1200&q=82",
+    alt: "Tennis court during a match"
+  },
+  cricket: {
+    src: "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=1200&q=82",
+    alt: "Cricket players on a grass pitch"
+  },
+  "ice hockey": {
+    src: "https://images.unsplash.com/photo-1580748141549-71748dbe0c7b?auto=format&fit=crop&w=1200&q=82",
+    alt: "Ice hockey game on an indoor rink"
+  },
+  volleyball: {
+    src: "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=82",
+    alt: "Volleyball game at the net"
+  }
+};
+
 function VirtualGamesPage({ sports }) {
   const [games, setGames] = useState([]);
+  const [activeGame, setActiveGame] = useState(null);
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const virtualCategories = ["All", "Football", "Racing", "Basketball", "Tennis", "Cricket", "Ice Hockey", "Volleyball"];
+  const jackpotTotal = games.reduce((total, game) => total + (Number(String(game.jackpot ?? 0).replace(/[^\d.]/g, "")) || 0), 0);
+  const liveGameCount = games.filter((game) => game.isLive).length;
+  const visibleGames = activeCategory === "All"
+    ? games
+    : games.filter((game) => String(game.category || "").toLowerCase() === activeCategory.toLowerCase());
+  const nextMegaDraw = new Date(currentTime);
+  nextMegaDraw.setUTCHours(19, 0, 0, 0);
+  if (nextMegaDraw.getTime() <= currentTime) {
+    nextMegaDraw.setUTCDate(nextMegaDraw.getUTCDate() + 1);
+  }
+  const secondsToDraw = Math.max(0, Math.floor((nextMegaDraw.getTime() - currentTime) / 1000));
+  const countdownHours = String(Math.floor(secondsToDraw / 3600)).padStart(2, "0");
+  const countdownMinutes = String(Math.floor((secondsToDraw % 3600) / 60)).padStart(2, "0");
+  const countdownSeconds = String(secondsToDraw % 60).padStart(2, "0");
 
   useEffect(() => {
-    fetch(`${apiBase}/api/virtual-games`)
-      .then((response) => response.json())
-      .then(setGames)
-      .catch((error) => console.error("Failed to load virtual games", error));
+    let isActive = true;
+
+    async function loadVirtualGames() {
+      try {
+        const response = await fetch(`${apiBase}/api/virtual-games`);
+        if (!response.ok) {
+          throw new Error(`Request failed: ${response.status}`);
+        }
+        const payload = await response.json();
+        if (isActive) {
+          setGames(Array.isArray(payload) ? payload : []);
+        }
+      } catch (error) {
+        if (isActive) {
+          console.error("Failed to load virtual games", error);
+        }
+      }
+    }
+
+    loadVirtualGames();
+    const refreshInterval = window.setInterval(loadVirtualGames, 15000);
+    return () => {
+      isActive = false;
+      window.clearInterval(refreshInterval);
+    };
+  }, []);
+
+  useEffect(() => {
+    const clockInterval = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => window.clearInterval(clockInterval);
   }, []);
 
   return (
     <main className="grid flex-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-5">
       <aside className="order-2 panel-card p-4 sm:p-5 lg:order-1">
-        <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Available Sports</p>
+        <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Virtual Sections</p>
         <h2 className="mt-2 font-display text-2xl font-bold">Navigation rail</h2>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-          {sports.map((sport) => (
-            <div key={sport.id} className="rounded-2xl border border-white/10 bg-white/4 px-4 py-3">
-              <p className="font-medium text-white">{sport.name}</p>
-              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">{sport.competitions} competitions</p>
-            </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
+          {virtualCategories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setActiveCategory(category)}
+              className={["rounded-2xl border px-4 py-3 text-left transition", activeCategory === category ? "border-lime-300/45 bg-lime-300/12 text-white" : "border-white/10 bg-white/4 text-slate-200 hover:border-white/25"].join(" ")}
+            >
+              <p className="font-medium">{category}</p>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">
+                {category === "All" ? "All virtual games" : `${category} section`}
+              </p>
+            </button>
           ))}
         </div>
       </aside>
@@ -2087,30 +2260,291 @@ function VirtualGamesPage({ sports }) {
         <section className="panel-hero p-5 sm:p-6">
           <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Virtual Lobby</p>
           <h1 className="mt-3 max-w-[15ch] font-display text-3xl font-bold leading-tight sm:max-w-[13ch] sm:text-5xl sm:leading-none">Fast-cycle virtual games for round-the-clock play.</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300 sm:mt-5 sm:text-base sm:leading-7">Virtual football, racing, and hoops are presented in the same design system as the sportsbook, with clearer cadence, category, and prize visibility.</p>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300 sm:mt-5 sm:text-base sm:leading-7">Explore virtual football, horse racing, basketball, tennis, cricket, ice hockey, and volleyball. Active section: {activeCategory}.</p>
+        </section>
+
+        <section className="relative overflow-hidden rounded-3xl border border-lime-300/30 bg-[radial-gradient(ellipse_at_15%_0%,rgba(190,242,100,0.2),transparent_46%),linear-gradient(120deg,#111b2b,#080d16_70%)] p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-12 -top-16 h-52 w-52 rounded-full border border-lime-300/10" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-2 -top-6 h-32 w-32 rounded-full border border-lime-300/10" aria-hidden="true" />
+          <div className="relative grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-lime-300" aria-hidden="true" />
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-lime-200">Virtual Mega Jackpot</p>
+              </div>
+              <h2 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">One draw. Every virtual game.</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Combined jackpot pool across all virtual games. The next draw is scheduled for 8:00 PM WAT.</p>
+              <p className="mt-3 text-xs uppercase tracking-[0.16em] text-slate-400">{liveGameCount} games live · Pool refreshes every 15 seconds</p>
+            </div>
+            <div className="flex flex-wrap items-end justify-between gap-5 md:justify-end">
+              <div>
+                <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Current jackpot</p>
+                <p className="mt-1 font-display text-3xl font-bold tracking-tight text-lime-300 sm:text-4xl">{formatNaira(jackpotTotal)}</p>
+              </div>
+              <div role="timer" aria-label={`${countdownHours} hours, ${countdownMinutes} minutes, ${countdownSeconds} seconds until the 8 PM WAT draw`} className="flex gap-2">
+                {[[countdownHours, "hrs"], [countdownMinutes, "min"], [countdownSeconds, "sec"]].map(([value, label]) => (
+                  <div key={label} className="min-w-14 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-center sm:min-w-16">
+                    <span className="block font-display text-2xl font-bold tabular-nums text-white">{value}</span>
+                    <span className="mt-0.5 block text-[10px] uppercase tracking-[0.16em] text-slate-400">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {games.map((game) => (
-            <article key={game.id} className="panel-card p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-lime-300">{game.category}</span>
-                <span className="text-xs uppercase tracking-[0.18em] text-slate-400">{game.cadence}</span>
-              </div>
-              <h2 className="mt-4 font-display text-2xl font-bold">{game.title}</h2>
-              <p className="mt-3 text-sm leading-6 text-slate-300">{game.description}</p>
-              <div className="mt-6 flex flex-col items-start gap-2 rounded-2xl border border-white/10 bg-white/4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span className="text-sm text-slate-400">Prize pool</span>
-                <span className="font-display text-xl font-bold text-lime-300 sm:text-2xl">{formatNaira(Number(String(game.jackpot ?? 0).replace(/[^\d.]/g, "")) || 0)}</span>
-              </div>
-              <button type="button" className="mt-5 w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Launch game</button>
-            </article>
-          ))}
+          {visibleGames.map((game) => {
+            const photo = virtualGamePhotos[String(game.category || "").toLowerCase()] || virtualGamePhotos.football;
+            return (
+              <article key={game.id} className="panel-card p-4 sm:p-5">
+                <figure className="relative mb-5 h-44 overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+                  <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 hover:scale-105" />
+                  <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-slate-950/90 via-slate-950/15 to-transparent" aria-hidden="true" />
+                  <figcaption className="absolute bottom-3 left-4 text-xs font-medium uppercase tracking-[0.2em] text-white/90">{game.category} action</figcaption>
+                </figure>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="rounded-full border border-lime-300/20 bg-lime-300/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-lime-300">{game.category}</span>
+                  <span className={game.isLive ? "rounded-full border border-lime-300/30 bg-lime-300/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-lime-200" : "text-xs uppercase tracking-[0.18em] text-slate-400"}>{game.isLive ? "Live" : game.cadence}</span>
+                </div>
+                <h2 className="mt-4 font-display text-2xl font-bold">{game.title}</h2>
+                <p className="mt-3 text-sm leading-6 text-slate-300">{game.description}</p>
+                <p className="mt-2 text-xs uppercase tracking-[0.16em] text-slate-400">Next start: {game.startsAt ? new Date(game.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "TBD"}</p>
+                <div className="mt-6 flex flex-col items-start gap-2 rounded-2xl border border-white/10 bg-white/4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className="text-sm text-slate-400">{game.isLive ? "Live jackpot" : "Jackpot pool"}</span>
+                  <span className="font-display text-xl font-bold text-lime-300 sm:text-2xl">{formatNaira(Number(String(game.jackpot ?? 0).replace(/[^\d.]/g, "")) || 0)}</span>
+                </div>
+                <button type="button" onClick={() => setActiveGame(game)} className="mt-5 w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Launch game</button>
+              </article>
+            );
+          })}
         </section>
       </section>
+      {activeGame ? <VirtualGameModal game={activeGame} onClose={() => setActiveGame(null)} /> : null}
     </main>
   );
 }
+
+function getVirtualGamePickOptions(game) {
+  const category = String(game.category || "").toLowerCase();
+  if (category === "racing") {
+    const runners = Array.isArray(game.runners) && game.runners.length
+      ? game.runners
+      : ["Rapid Comet", "Gold Flash", "Storm Chaser", "Blue Ember", "Lucky Strike"];
+    return runners.map((name, index) => ({ id: "runner-" + (index + 1), label: name, odds: 4.0 }));
+  }
+  if (category !== "football") {
+    return [
+      { id: "home", label: game.homeTeam || "Home", odds: 1.9 },
+      { id: "away", label: game.awayTeam || "Away", odds: 1.9 }
+    ];
+  }
+  return [
+    { id: "home", label: game.homeTeam || "Pulse FC", odds: 2.3 },
+    { id: "draw", label: "Draw", odds: 3.2 },
+    { id: "away", label: game.awayTeam || "Metro United", odds: 2.9 }
+  ];
+}
+
+function VirtualGameModal({ game, onClose }) {
+  const [selectedPick, setSelectedPick] = useState("");
+  const [stakeAmount, setStakeAmount] = useState("100");
+  const [phase, setPhase] = useState("ready");
+  const [session, setSession] = useState(null);
+  const [frame, setFrame] = useState(0);
+  const [error, setError] = useState("");
+  const photo = virtualGamePhotos[String(game.category || "").toLowerCase()] || virtualGamePhotos.football;
+  const pickOptions = getVirtualGamePickOptions(game);
+  const numericStake = Number(stakeAmount);
+  const validStake = Number.isSafeInteger(numericStake) && numericStake >= 100 && numericStake <= 1000000;
+  const selectedOption = pickOptions.find((option) => option.id === selectedPick);
+  const currentUpdate = session?.updates?.[frame];
+  const winningPick = pickOptions.find((option) => option.id === session?.winnerId);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (phase !== "playing" || !session) {
+      return undefined;
+    }
+    if (frame >= session.updates.length - 1) {
+      setPhase("complete");
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setFrame((current) => current + 1), session.tickMs);
+    return () => window.clearTimeout(timer);
+  }, [phase, session, frame]);
+
+  async function startGame() {
+    setError("");
+    setPhase("loading");
+    try {
+      const response = await fetch(apiBase + "/api/virtual-games/" + encodeURIComponent(game.id) + "/play", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pick: selectedPick, stake: numericStake })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.message || "Unable to start this virtual game.");
+      }
+      setSession(payload);
+      setFrame(0);
+      setPhase("playing");
+    } catch (playError) {
+      setError(playError.message || "Unable to start this virtual game.");
+      setPhase("ready");
+    }
+  }
+
+  function resetGame() {
+    setSelectedPick("");
+    setStakeAmount("100");
+    setSession(null);
+    setFrame(0);
+    setError("");
+    setPhase("ready");
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) {
+        onClose();
+      }
+    }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="virtual-game-dialog-title" className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-950 shadow-2xl shadow-black/60">
+        <div className="relative h-40 overflow-hidden sm:h-52">
+          <img src={photo.src} alt={photo.alt} className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-slate-950/30 to-black/15" aria-hidden="true" />
+          <div className="absolute left-5 top-5">
+            <p className="text-xs uppercase tracking-[0.2em] text-lime-200">{game.category} · Virtual game</p>
+            <h2 id="virtual-game-dialog-title" className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl">{game.title}</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close game" className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-slate-950/65 text-xl text-white transition hover:bg-slate-900">×</button>
+        </div>
+
+        <div className="p-5 sm:p-7">
+          {phase === "ready" || phase === "loading" ? (
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.2em] text-lime-300">Make a prediction</p>
+                  <h3 className="mt-2 font-display text-2xl font-bold text-white">Who takes the win?</h3>
+                </div>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs uppercase tracking-[0.14em] text-slate-400">Practice play · No funds charged</span>
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {pickOptions.map((option) => (
+                  <button key={option.id} type="button" disabled={phase === "loading"} aria-pressed={selectedPick === option.id} onClick={() => setSelectedPick(option.id)} className={["rounded-2xl border px-4 py-4 text-left transition disabled:cursor-wait", selectedPick === option.id ? "border-lime-300/55 bg-lime-300/12 text-lime-100" : "border-white/10 bg-white/4 text-slate-200 hover:border-white/25 hover:bg-white/8"].join(" ")}>
+                    <span className="font-semibold">{option.label}</span>
+                    <span className="mt-1 block text-xs text-slate-400">Practice odds {option.odds.toFixed(2)}×</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <label className="block text-sm text-slate-300">
+                  Practice stake (NGN)
+                  <div className="mt-2 flex items-center rounded-2xl border border-white/10 bg-slate-900/80 px-4 focus-within:border-lime-300/40">
+                    <span className="mr-2 text-slate-400">₦</span>
+                    <input type="number" min="100" max="1000000" step="1" inputMode="numeric" disabled={phase === "loading"} value={stakeAmount} onChange={(event) => setStakeAmount(event.target.value)} className="w-full bg-transparent py-3 text-white outline-none disabled:opacity-70" aria-describedby="practice-stake-note" />
+                  </div>
+                  <span id="practice-stake-note" className="mt-2 block text-xs text-slate-500">NGN 100–1,000,000 · Practice only, no funds are charged.</span>
+                </label>
+                <div className="rounded-2xl border border-lime-300/15 bg-lime-300/5 px-4 py-3 sm:min-w-48">
+                  <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Practice return if correct</p>
+                  <p className="mt-1 font-display text-xl font-bold text-lime-300">{selectedOption && validStake ? formatNaira(numericStake * selectedOption.odds) : "—"}</p>
+                </div>
+              </div>
+              {error ? <p role="alert" className="mt-4 rounded-xl border border-rose-300/20 bg-rose-300/10 px-4 py-3 text-sm text-rose-200">{error}</p> : null}
+              <button type="button" disabled={!selectedPick || !validStake || phase === "loading"} onClick={startGame} className="mt-5 w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-5 py-3.5 font-semibold text-slate-950 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50">
+                {phase === "loading" ? "Preparing game…" : "Start game"}
+              </button>
+            </div>
+          ) : null}
+
+          {phase === "playing" && session && currentUpdate ? (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs uppercase tracking-[0.2em] text-lime-300">{session.category} · Live simulation</p>
+                <span className="rounded-full border border-lime-300/25 bg-lime-300/10 px-3 py-1 text-xs tabular-nums text-lime-200">{currentUpdate.label}</span>
+              </div>
+              {session.category === "Racing" ? (
+                <div className="mt-5 space-y-3">
+                  {[...currentUpdate.runners].sort((left, right) => right.progress - left.progress).map((runner, index) => (
+                    <div key={runner.id} className="rounded-2xl border border-white/10 bg-white/4 px-4 py-3">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-white">{runner.name}{index === 0 ? <span className="ml-2 text-[10px] uppercase tracking-[0.15em] text-lime-300">Leading</span> : null}</span>
+                        <span className="text-xs tabular-nums text-slate-400">{runner.progress}%</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                        <div className="h-full rounded-full bg-linear-to-r from-lime-300 to-emerald-400 transition-[width] duration-700" style={{ width: String(runner.progress) + "%" }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-3xl border border-white/10 bg-white/4 p-5 sm:p-8">
+                  <p className="text-center font-display text-lg font-bold text-white sm:text-2xl">{session.homeTeam}</p>
+                  <p className="font-display text-4xl font-bold tabular-nums text-lime-300 sm:text-6xl">{currentUpdate.homeScore}–{currentUpdate.awayScore}</p>
+                  <p className="text-center font-display text-lg font-bold text-white sm:text-2xl">{session.awayTeam}</p>
+                </div>
+              )}
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-white/10 bg-white/4 px-4 py-3">
+                  <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Practice stake</p>
+                  <p className="mt-1 font-display text-xl font-bold text-white">{formatNaira(session.practiceStake)}</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/4 px-4 py-3">
+                  <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Practice return if correct</p>
+                  <p className="mt-1 font-display text-xl font-bold text-lime-300">{formatNaira(session.potentialPracticeReturn)}</p>
+                </div>
+              </div>
+              <p className="mt-4 min-h-12 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-3 text-sm leading-6 text-slate-200">{currentUpdate.event}</p>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-lime-300 transition-[width] duration-500" style={{ width: String(((frame + 1) / session.updates.length) * 100) + "%" }} />
+              </div>
+            </div>
+          ) : null}
+
+          {phase === "complete" && session ? (
+            <div className="text-center">
+              <p className="text-xs uppercase tracking-[0.2em] text-lime-300">Game complete</p>
+              <h3 className="mt-3 font-display text-3xl font-bold text-white">{session.resultLabel}</h3>
+              {session.category === "Racing" ? (
+                <ol className="mx-auto mt-5 max-w-md space-y-2 text-left">
+                  {session.finalOrder.map((runner) => (
+                    <li key={runner.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/4 px-4 py-3 text-sm">
+                      <span className="text-slate-200">{runner.place}. {runner.name}</span>
+                      {runner.id === session.winnerId ? <span className="text-xs uppercase tracking-[0.15em] text-lime-300">Winner</span> : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <p className={["mx-auto mt-5 max-w-md rounded-2xl border px-4 py-3 text-sm", selectedPick === session.winnerId ? "border-lime-300/25 bg-lime-300/10 text-lime-100" : "border-white/10 bg-white/5 text-slate-300"].join(" ")}>
+                {selectedPick === session.winnerId
+                  ? "Your prediction was right. Practice return: " + formatNaira(session.potentialPracticeReturn) + " (not paid)."
+                  : "The winner was " + (winningPick?.label || session.winnerName) + ". Practice stake of " + formatNaira(session.practiceStake) + " was not charged."}
+              </p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <button type="button" onClick={resetGame} className="flex-1 rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-5 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Play again</button>
+                <button type="button" onClick={onClose} className="flex-1 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-medium text-white transition hover:bg-white/10">Back to virtual games</button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function LoginPage({ onAuthSuccess }) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
@@ -2143,8 +2577,8 @@ function LoginPage({ onAuthSuccess }) {
   return (
     <AuthShell title="Welcome back" description="Log in to manage your wallet, build slips, and deposit through Paystack.">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <Field label="Email" type="email" value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} />
-        <Field label="Password" type="password" value={form.password} onChange={(value) => setForm((current) => ({ ...current, password: value }))} />
+        <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} />
+        <Field label="Password" type="password" autoComplete="current-password" value={form.password} onChange={(value) => setForm((current) => ({ ...current, password: value }))} />
         {error ? <p className="text-sm text-red-200">{error}</p> : null}
         <button type="submit" className="w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Log in</button>
         <p className="text-sm text-slate-400">No account yet? <Link className="text-lime-300" to="/register">Create one</Link>.</p>
@@ -2186,11 +2620,11 @@ function RegisterPage({ onAuthSuccess }) {
   }
 
   return (
-    <AuthShell title="Create your account" description="New accounts are stored in MongoDB, passwords are hashed with bcryptjs, and sessions are issued as JWTs.">
+    <AuthShell title="Create your account" description="Register to save your profile and access your account from any device.">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <Field label="Full name" value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
-        <Field label="Email" type="email" value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} />
-        <Field label="Password" type="password" value={form.password} onChange={(value) => setForm((current) => ({ ...current, password: value }))} />
+        <Field label="Full name" autoComplete="name" maxLength={80} value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
+        <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} />
+        <Field label="Password (8–128 characters)" type="password" autoComplete="new-password" minLength={8} maxLength={128} value={form.password} onChange={(value) => setForm((current) => ({ ...current, password: value }))} />
         {message ? <p className="text-sm text-emerald-200">{message}</p> : null}
         {error ? <p className="text-sm text-red-200">{error}</p> : null}
         <button type="submit" className="w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Register</button>
@@ -2228,11 +2662,11 @@ function AuthShell({ title, description, children }) {
   );
 }
 
-function Field({ label, type = "text", value, onChange }) {
+function Field({ label, type = "text", value, onChange, autoComplete, minLength, maxLength }) {
   return (
     <label className="block text-sm text-slate-300">
       {label}
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-lime-300/35" />
+      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete} minLength={minLength} maxLength={maxLength} required className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-lime-300/35" />
     </label>
   );
 }
