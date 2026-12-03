@@ -740,12 +740,13 @@ function App() {
             <Route path="/virtual" element={<VirtualGamesPage sports={sports} oddsFormat={oddsFormat} />} />
             <Route
               path="/dashboard"
-              element={auth.loading ? null : auth.user ? <DashboardPage user={auth.user} betSlip={betSlip} oddsFormat={oddsFormat} /> : <Navigate to="/login" replace />}
+              element={auth.loading ? null : auth.user ? <DashboardPage user={auth.user} betSlip={betSlip} token={auth.token} onLogout={handleLogout} /> : <Navigate to="/login" replace />}
             />
             <Route
               path="/login"
               element={auth.loading ? null : auth.user ? <Navigate to="/dashboard" replace /> : <LoginPage onAuthSuccess={handleAuthSuccess} />}
             />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route
               path="/register"
               element={auth.loading ? null : auth.user ? <Navigate to="/dashboard" replace /> : <RegisterPage onAuthSuccess={handleAuthSuccess} />}
@@ -2106,7 +2107,21 @@ function PlayerAvatar({ name, image }) {
     </div>
   );
 }
-function DashboardPage({ user, betSlip, oddsFormat }) {
+function DashboardPage({ user, betSlip, token, onLogout }) {
+  const [accountMessage, setAccountMessage] = useState("");
+  const [accountError, setAccountError] = useState("");
+  const [deactivating, setDeactivating] = useState(false);
+  async function handleDeactivate() {
+    if (!deactivating) { setDeactivating(true); return; }
+    setAccountError("");
+    try {
+      const response = await fetch(`${apiBase}/api/auth/deactivate`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const payload = await response.json();
+      if (!response.ok) { setAccountError(payload.message || "Unable to deactivate account."); return; }
+      setAccountMessage(payload.message);
+      setTimeout(() => { onLogout(); window.location.href = "/login"; }, 700);
+    } catch { setAccountError("Unable to reach the server."); }
+  }
   const accountHighlights = [
     { label: "Account Name", value: user?.name || "PulseBet Member" },
     { label: "Email", value: user?.email || "No email available" },
@@ -2169,6 +2184,15 @@ function DashboardPage({ user, betSlip, oddsFormat }) {
             <p className="text-xs uppercase tracking-[0.18em] text-emerald-200">Active session</p>
             <p className="mt-2 text-sm leading-6">JWT session restored for {user?.email || "this account"}.</p>
           </div>
+        </section>
+        <section className="panel-card p-5">
+          <p className="text-xs uppercase tracking-[0.24em] text-red-300">Account controls</p>
+          <h2 className="mt-2 font-display text-2xl font-bold">Deactivate account</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-400">Deactivation signs you out and blocks this account until you reactivate it from the login page with your password.</p>
+          {accountMessage ? <p className="mt-3 text-sm text-emerald-200">{accountMessage}</p> : null}
+          {accountError ? <p className="mt-3 text-sm text-red-200">{accountError}</p> : null}
+          <button type="button" onClick={handleDeactivate} className="mt-4 rounded-full border border-red-300/25 bg-red-400/10 px-4 py-2 text-sm text-red-100 hover:bg-red-400/20">{deactivating ? "Confirm deactivation" : "Deactivate account"}</button>
+          {deactivating ? <button type="button" onClick={() => setDeactivating(false)} className="ml-2 rounded-full border border-white/15 px-4 py-2 text-sm text-slate-300">Cancel</button> : null}
         </section>
         <section className="panel-card p-5">
           <p className="text-xs uppercase tracking-[0.24em] text-lime-300">Open Ticket</p>
@@ -2597,6 +2621,9 @@ function VirtualGameModal({ game, onClose, oddsFormat }) {
 function LoginPage({ onAuthSuccess }) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [canReactivate, setCanReactivate] = useState(false);
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
   async function handleSubmit(event) {
@@ -2612,6 +2639,7 @@ function LoginPage({ onAuthSuccess }) {
 
       const payload = await response.json();
       if (!response.ok) {
+        setCanReactivate(payload.code === "ACCOUNT_DEACTIVATED");
         setError(payload.message || "Unable to log in.");
         return;
       }
@@ -2623,17 +2651,66 @@ function LoginPage({ onAuthSuccess }) {
     }
   }
 
+  async function reactivate() {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`${apiBase}/api/auth/reactivate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const payload = await response.json();
+      if (!response.ok) { setError(payload.message || "Unable to reactivate account."); return; }
+      onAuthSuccess(payload.user, payload.token); navigate("/dashboard");
+    } catch { setError("Unable to reach the server."); } finally { setBusy(false); }
+  }
+
+  async function forgotPassword() {
+    if (!form.email.trim()) { setError("Enter your email address first."); return; }
+    setError(""); setMessage(""); setBusy(true);
+    try {
+      const response = await fetch(`${apiBase}/api/auth/forgot-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) });
+      const payload = await response.json();
+      if (!response.ok) { setError(payload.message || "Unable to request a reset link."); return; }
+      setMessage(payload.message);
+    } catch { setError("Unable to reach the server."); } finally { setBusy(false); }
+  }
+
   return (
     <AuthShell title="Welcome back" description="Log in to manage your wallet, build slips, and deposit through Paystack.">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} />
         <Field label="Password" type="password" autoComplete="current-password" value={form.password} onChange={(value) => setForm((current) => ({ ...current, password: value }))} />
+        <button type="button" onClick={forgotPassword} disabled={busy} className="text-sm text-lime-300 hover:text-lime-200">Forgot password?</button>
+        {message ? <p className="text-sm text-emerald-200">{message}</p> : null}
         {error ? <p className="text-sm text-red-200">{error}</p> : null}
+        {canReactivate ? <button type="button" onClick={reactivate} disabled={busy} className="w-full rounded-full border border-lime-300/40 bg-lime-300/10 px-4 py-3 font-semibold text-lime-100 disabled:opacity-60">{busy ? "Please wait…" : "Reactivate account"}</button> : null}
         <button type="submit" className="w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950 transition hover:-translate-y-0.5">Log in</button>
         <p className="text-sm text-slate-400">No account yet? <Link className="text-lime-300" to="/register">Create one</Link>.</p>
       </form>
     </AuthShell>
   );
+}
+
+function ResetPasswordPage() {
+  const token = new URLSearchParams(window.location.search).get("token") || "";
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  async function submit(event) {
+    event.preventDefault(); setError(""); setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/api/auth/reset-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });
+      const payload = await response.json();
+      if (!response.ok) { setError(payload.message || "Unable to reset password."); return; }
+      setMessage(payload.message); setTimeout(() => navigate("/login"), 1200);
+    } catch { setError("Unable to reach the server."); }
+  }
+  return <AuthShell title="Set a new password" description="Choose a new password for your PulseBet account.">
+    <form className="space-y-4" onSubmit={submit}>
+      <Field label="New password (8–128 characters)" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={setPassword} />
+      {message ? <p className="text-sm text-emerald-200">{message}</p> : null}{error ? <p className="text-sm text-red-200">{error}</p> : null}
+      <button type="submit" className="w-full rounded-full bg-[linear-gradient(135deg,#c9ff4d,#ebfdb1)] px-4 py-3 font-semibold text-slate-950">Update password</button>
+      <p className="text-sm text-slate-400"><Link className="text-lime-300" to="/login">Return to login</Link></p>
+    </form>
+  </AuthShell>;
 }
 
 function RegisterPage({ onAuthSuccess }) {

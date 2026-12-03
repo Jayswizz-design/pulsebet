@@ -2,6 +2,7 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 import { randomInt, randomUUID } from "node:crypto";
+import nodemailer from "nodemailer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -14,7 +15,7 @@ import { requireAuth, verifyAuthToken } from "./auth.js";
 import { connectToDatabase } from "./db.js";
 import { getFeaturedFixtureDetails, getLiveFixtures } from "./live-service.js";
 import { Bet } from "./models/Bet.js";
-import { getUserById, loginUser, registerUser } from "./user-store.js";
+import { createPasswordReset, deactivateUser, getUserById, loginUser, reactivateUser, registerUser, resetPassword } from "./user-store.js";
 
 const app = express();
 const port = process.env.PORT || 4000;
@@ -600,7 +601,7 @@ app.post("/api/auth/login", async (req, res) => {
     const result = await loginUser({ email, password });
 
     if (result.error) {
-      res.status(401).json({ message: result.error });
+      res.status(result.code === "ACCOUNT_DEACTIVATED" ? 403 : 401).json({ message: result.error, code: result.code });
       return;
     }
 
@@ -608,6 +609,60 @@ app.post("/api/auth/login", async (req, res) => {
   } catch (_error) {
     res.status(500).json({ message: "Unable to log in right now." });
   }
+});
+
+app.post("/api/auth/reactivate", async (req, res) => {
+  if (!ensureDatabase(res)) return;
+  const { email, password } = req.body || {};
+  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+    res.status(400).json({ message: "Email and password are required." }); return;
+  }
+  try {
+    const result = await reactivateUser({ email, password });
+    if (result.error) { res.status(401).json({ message: result.error }); return; }
+    res.json({ user: result.user, token: result.token, message: "Account reactivated." });
+  } catch { res.status(500).json({ message: "Unable to reactivate this account right now." }); }
+});
+
+app.post("/api/auth/forgot-password", async (req, res) => {
+  if (!ensureDatabase(res)) return;
+  const { email } = req.body || {};
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    res.status(400).json({ message: "Enter a valid email address." }); return;
+  }
+  const { SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM, PUBLIC_APP_URL } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !EMAIL_FROM || !PUBLIC_APP_URL) {
+    res.status(503).json({ message: "Password reset email is not configured yet. Please contact support." }); return;
+  }
+  try {
+    const reset = await createPasswordReset(email);
+    if (reset) {
+      const transporter = nodemailer.createTransport({ host: SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === "true", auth: { user: SMTP_USER, pass: SMTP_PASS } });
+      const resetUrl = new URL(`/reset-password?token=${encodeURIComponent(reset.token)}`, PUBLIC_APP_URL).toString();
+      await transporter.sendMail({ from: EMAIL_FROM, to: reset.email, subject: "Reset your PulseBet password", text: `Hello ${reset.name},\n\nUse this link within 15 minutes to reset your password: ${resetUrl}\n\nIf you did not request this, ignore this message.` });
+    }
+    res.json({ message: "If an account exists for that email, a password reset link has been sent." });
+  } catch { res.status(500).json({ message: "Unable to send a reset email right now. Please try again later." }); }
+});
+
+app.post("/api/auth/reset-password", async (req, res) => {
+  if (!ensureDatabase(res)) return;
+  const { token, password } = req.body || {};
+  if (typeof token !== "string" || !token || typeof password !== "string" || password.length < 8 || password.length > 128) {
+    res.status(400).json({ message: "Use a valid reset link and a password between 8 and 128 characters." }); return;
+  }
+  try {
+    if (!(await resetPassword({ token, password }))) { res.status(400).json({ message: "This reset link is invalid or has expired." }); return; }
+    res.json({ message: "Password updated. You can now log in." });
+  } catch { res.status(500).json({ message: "Unable to reset your password right now." }); }
+});
+
+app.post("/api/auth/deactivate", requireAuth, async (req, res) => {
+  if (!ensureDatabase(res)) return;
+  try {
+    if (!(await deactivateUser(req.auth.sub))) { res.status(404).json({ message: "Account not found." }); return; }
+    res.json({ message: "Account deactivated. You can reactivate it from the login page." });
+  } catch { res.status(500).json({ message: "Unable to deactivate this account right now." }); }
 });
 
 app.get("/api/auth/me", requireAuth, async (req, res) => {

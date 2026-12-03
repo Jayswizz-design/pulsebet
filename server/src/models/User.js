@@ -21,7 +21,11 @@ const userSchema = new mongoose.Schema(
     balance: {
       type: Number,
       default: 0
-    }
+    },
+    isActive: { type: Boolean, default: true },
+    sessionVersion: { type: Number, default: 0 },
+    passwordResetTokenHash: { type: String, default: null },
+    passwordResetExpiresAt: { type: Date, default: null }
   },
   {
     timestamps: true
