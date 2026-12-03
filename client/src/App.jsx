@@ -1323,19 +1323,19 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                   <h2 className="font-display text-lg font-bold text-white sm:text-xl">Live games</h2>
                   <span className="rounded-full border border-rose-300/25 bg-rose-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-rose-200">Live now</span>
                 </div>
-                <span className="text-xs text-slate-400">{liveGamesPayload.fixtures.length} matches · refreshes every minute</span>
+                <span className="text-xs text-slate-400">{liveGamesPayload.fixtures.length} live</span>
               </div>
               {liveGamesPayload.fixtures.length ? (
                 <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {liveGamesPayload.fixtures.slice(0, 3).map((fixture) => (
-                    <article key={`${fixture.sport}-${fixture.id}`} className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-3">
-                      <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-slate-400">
-                        <span className="truncate">{fixture.sport} · {fixture.league}</span>
-                        <span className="shrink-0 text-rose-300">{fixture.status || "Live"}</span>
+                    <article key={`${fixture.sport}-${fixture.id}`} className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">{fixture.league}</span>
+                        <span className="shrink-0 rounded-full bg-rose-400/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-rose-300">{fixture.status || "Live"}</span>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-3 text-sm font-semibold text-white">
                         <span className="min-w-0 truncate">{fixture.homeTeam}</span>
-                        <span className="shrink-0 rounded-lg bg-sky-300/10 px-2.5 py-1 font-display text-base font-bold text-sky-200">{fixture.liveScore ? `${fixture.liveScore.home}–${fixture.liveScore.away}` : "LIVE"}</span>
+                        <span className="shrink-0 rounded-lg bg-sky-300/10 px-2.5 py-1 font-display text-base font-bold tabular-nums text-sky-200">{fixture.liveScore ? `${fixture.liveScore.home}–${fixture.liveScore.away}` : "LIVE"}</span>
                         <span className="min-w-0 truncate text-right">{fixture.awayTeam}</span>
                       </div>
                       {Object.keys(fixture.odds || {}).length ? (
@@ -1347,14 +1347,14 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                             </button>
                           ))}
                         </div>
-                      ) : <p className="mt-2 border-t border-white/8 pt-2 text-[10px] text-slate-500">Live odds not posted yet</p>}
+                      ) : null}
                     </article>
                   ))}
                 </div>
               ) : (
                 <p className="mt-3 rounded-2xl border border-white/8 bg-slate-950/35 px-3 py-3 text-sm leading-6 text-slate-300">{liveGamesPayload.source === "Waiting for live feed" || liveGamesPayload.source === "Loading live data" ? "Connecting to live sports feeds…" : liveGamesPayload.source.startsWith("Configure ") ? "Add a live data provider key on the server to start the automatic live-game scan." : "No active games are being returned by the configured live feeds right now."}</p>
               )}
-              <p className="mt-3 text-[11px] text-slate-500">{liveGamesPayload.source}{liveGamesPayload.lastUpdated ? ` · updated ${new Date(liveGamesPayload.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</p>
+              {liveGamesPayload.lastUpdated ? <p className="mt-3 text-right text-[10px] text-slate-500">Updated {new Date(liveGamesPayload.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p> : null}
             </section>
           </div>
 
