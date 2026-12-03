@@ -1367,8 +1367,11 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                     {featuredFixture.isLive ? "Live" : isFallbackFeed ? "Backup" : featuredFixture.status}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 sm:px-4">
-                  <TeamIdentity name={featuredFixture.homeTeam} logo={featuredFixture.homeLogo} align="left" sport={featuredFixture.sport} />
+                <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 sm:gap-3 sm:px-4">
+                  <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+                    <TeamLogo logo={featuredFixture.homeLogo} name={featuredFixture.homeTeam} sport={featuredFixture.sport} compact />
+                    <span className="line-clamp-2 w-full text-xs font-semibold leading-4 text-white [overflow-wrap:anywhere]">{featuredFixture.homeTeam}</span>
+                  </div>
                   {featuredFixture.liveScore ? (
                     <span className="shrink-0 rounded-xl bg-lime-300/10 px-3 py-1.5 font-display text-2xl font-bold tabular-nums text-lime-300">
                       {featuredFixture.liveScore.home}–{featuredFixture.liveScore.away}
@@ -1376,7 +1379,10 @@ function SportsbookPage({ sports, betSlip, onAddToSlip, onRemoveFromSlip, onClea
                   ) : (
                     <span className="shrink-0 text-xs font-medium uppercase tracking-widest text-slate-500">vs</span>
                   )}
-                  <TeamIdentity name={featuredFixture.awayTeam} logo={featuredFixture.awayLogo} align="right" sport={featuredFixture.sport} />
+                  <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+                    <TeamLogo logo={featuredFixture.awayLogo} name={featuredFixture.awayTeam} sport={featuredFixture.sport} compact />
+                    <span className="line-clamp-2 w-full text-xs font-semibold leading-4 text-white [overflow-wrap:anywhere]">{featuredFixture.awayTeam}</span>
+                  </div>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">{featuredFixture.isLive ? featuredFixture.status : featuredFixture.kickoff}</p>
                 <div className="mt-4 grid grid-cols-3 gap-2">
